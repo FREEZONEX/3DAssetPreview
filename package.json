@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@babylonjs/core": "^8.20.0",
+    "@babylonjs/gui": "^8.20.0",
     "@babylonjs/loaders": "^8.20.0"
   }
 }
