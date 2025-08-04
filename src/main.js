@@ -3,6 +3,8 @@ import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
+import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
@@ -24,6 +26,10 @@ class App {
   _engine;
   /** @type {import("@babylonjs/core").Scene} */
   _scene;
+  /** @type {import("@babylonjs/core").Vector3} */
+  _modelCenter;
+  /** @type {Array<{mesh: import("@babylonjs/core").AbstractMesh, initialPosition: import("@babylonjs/core").Vector3, direction: import("@babylonjs/core").Vector3}>} */
+  _meshData = [];
 
   constructor() {
     // Get the canvas element from the DOM
@@ -101,27 +107,39 @@ class App {
   async loadModel(scene, modelPath, camera) {
     const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, scene);
 
-    // Get the bounding box of the loaded meshes
-    const meshes = result.meshes;
-    if (meshes.length > 0) {
-        let min = meshes[0].getBoundingInfo().boundingBox.minimumWorld;
-        let max = meshes[0].getBoundingInfo().boundingBox.maximumWorld;
+    const rootMesh = result.meshes[0];
+    // Calculate the center of the entire model
+    const boundingInfo = rootMesh.getHierarchyBoundingVectors();
+    this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
 
-        for (let i = 1; i < meshes.length; i++) {
-            const meshMin = meshes[i].getBoundingInfo().boundingBox.minimumWorld;
-            const meshMax = meshes[i].getBoundingInfo().boundingBox.maximumWorld;
+    // Get all descendant meshes, not just direct children
+    const allMeshes = rootMesh.getChildMeshes(false);
 
-            min = Vector3.Minimize(min, meshMin);
-            max = Vector3.Maximize(max, meshMax);
+    // Process all meshes in the hierarchy
+    allMeshes.forEach(mesh => {
+        // We only want to process actual meshes with geometry, not empty transform nodes
+        if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
+            const meshBoundingInfo = mesh.getBoundingInfo();
+            // Ensure the mesh has a valid bounding info to calculate its center
+            if (meshBoundingInfo) {
+                const meshCenter = meshBoundingInfo.boundingSphere.centerWorld;
+                const direction = meshCenter.subtract(this._modelCenter).normalize();
+                
+                this._meshData.push({
+                    mesh: mesh,
+                    initialPosition: mesh.position.clone(),
+                    direction: direction
+                });
+            }
         }
+    });
 
-        const center = Vector3.Center(min, max);
-        camera.setTarget(center);
+    console.log(`✅ Processed ${this._meshData.length} meshes for explosion effect.`);
 
-        // Adjust camera radius to fit the model
-        const distance = Vector3.Distance(min, max);
-        camera.radius = distance * 1.5; // Adjust the multiplier as needed
-    }
+    // Adjust camera to fit the model
+    camera.setTarget(this._modelCenter);
+    const distance = Vector3.Distance(boundingInfo.min, boundingInfo.max);
+    camera.radius = distance * 1.5;
   }
 
   /**
@@ -177,7 +195,17 @@ class App {
 
     // --- Event Handling ---
     slider.onValueChangedObservable.add((value) => {
+      // Update the text display
       valueText.text = value.toFixed(0);
+
+      // Calculate explosion factor
+      const explosionFactor = value / 20.0; // Adjust this divisor to control the max explosion distance
+
+      // Update mesh positions
+      this._meshData.forEach(data => {
+        const offset = data.direction.scale(explosionFactor);
+        data.mesh.position = data.initialPosition.add(offset);
+      });
     });
 
     console.log("🎛️ UI re-implemented with Grid layout for robustness");
