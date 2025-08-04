@@ -28,7 +28,7 @@ class App {
   _scene;
   /** @type {import("@babylonjs/core").Vector3} */
   _modelCenter;
-  /** @type {Array<{mesh: import("@babylonjs/core").AbstractMesh, initialPosition: import("@babylonjs/core").Vector3, direction: import("@babylonjs/core").Vector3}>} */
+  /** @type {Array<{mesh: import("@babylonjs/core").AbstractMesh, initialAbsolutePosition: import("@babylonjs/core").Vector3, direction: import("@babylonjs/core").Vector3}>} */
   _meshData = [];
 
   constructor() {
@@ -122,12 +122,18 @@ class App {
             const meshBoundingInfo = mesh.getBoundingInfo();
             // Ensure the mesh has a valid bounding info to calculate its center
             if (meshBoundingInfo) {
-                const meshCenter = meshBoundingInfo.boundingSphere.centerWorld;
-                const direction = meshCenter.subtract(this._modelCenter).normalize();
+                // --- Direction Calculation (remains the same) ---
+                const meshWorldMatrix = mesh.getWorldMatrix();
+                const localCenter = meshBoundingInfo.boundingSphere.center;
+                const meshWorldCenter = Vector3.TransformCoordinates(localCenter, meshWorldMatrix);
+                const direction = meshWorldCenter.subtract(this._modelCenter).normalize();
+                
+                // ✅ Record the TRUE initial absolute position of the mesh's pivot
+                const initialAbsolutePosition = mesh.getAbsolutePosition().clone();
                 
                 this._meshData.push({
                     mesh: mesh,
-                    initialPosition: mesh.position.clone(),
+                    initialAbsolutePosition: initialAbsolutePosition, // Use absolute position
                     direction: direction
                 });
             }
@@ -180,7 +186,7 @@ class App {
     const slider = new Slider("slider");
     slider.minimum = 0;
     slider.maximum = 100;
-    slider.value = 50;
+    slider.value = 0; // Start at 0 instead of 50
     slider.step = 1;
     slider.height = "20px"; // Use fixed pixel size
     slider.color = "#4CAF50";
@@ -188,7 +194,7 @@ class App {
     grid.addControl(slider, 0, 1); // Add to Row 0, Column 1
     
     // --- Value Display ---
-    const valueText = new TextBlock("valueText", "50");
+    const valueText = new TextBlock("valueText", "0"); // Start at 0 instead of 50
     valueText.color = "white";
     valueText.fontSize = 18; // Use fixed pixel size
     grid.addControl(valueText, 0, 2); // Add to Row 0, Column 2
@@ -201,10 +207,16 @@ class App {
       // Calculate explosion factor
       const explosionFactor = value / 20.0; // Adjust this divisor to control the max explosion distance
 
-      // Update mesh positions
-      this._meshData.forEach(data => {
-        const offset = data.direction.scale(explosionFactor);
-        data.mesh.position = data.initialPosition.add(offset);
+      // Update mesh positions using a simpler, more robust method
+      this._meshData.forEach((data) => {
+        // Calculate the offset in world space
+        const worldOffset = data.direction.scale(explosionFactor);
+        
+        // Calculate the new absolute position from the true initial absolute position
+        const newAbsolutePosition = data.initialAbsolutePosition.add(worldOffset);
+        
+        // ✅ Set the absolute position directly. Babylon.js handles all parent transformations.
+        data.mesh.setAbsolutePosition(newAbsolutePosition);
       });
     });
 
