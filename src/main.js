@@ -78,7 +78,7 @@ class App {
     material.emissiveColor = new Color3(0, 0, 1); // Blue emissive
 
     // Load a 3D model from public directory
-    this.loadModel(scene, "kawasakiRobot.glb");
+    this.loadModel(scene, "kawasakiRobot.glb", camera);
 
     // Add an axis viewer
     //const axisViewer = new AxisViewer(scene);
@@ -89,9 +89,32 @@ class App {
    * Load a 3D model from a given path.
    * @param {import("@babylonjs/core").Scene} scene 
    * @param {string} modelPath 
+   * @param {import("@babylonjs/core").ArcRotateCamera} camera
    */
-  loadModel(scene, modelPath) {
-    SceneLoader.ImportMeshAsync(null, "/", modelPath, scene);
+  async loadModel(scene, modelPath, camera) {
+    const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, scene);
+
+    // Get the bounding box of the loaded meshes
+    const meshes = result.meshes;
+    if (meshes.length > 0) {
+        let min = meshes[0].getBoundingInfo().boundingBox.minimumWorld;
+        let max = meshes[0].getBoundingInfo().boundingBox.maximumWorld;
+
+        for (let i = 1; i < meshes.length; i++) {
+            const meshMin = meshes[i].getBoundingInfo().boundingBox.minimumWorld;
+            const meshMax = meshes[i].getBoundingInfo().boundingBox.maximumWorld;
+
+            min = Vector3.Minimize(min, meshMin);
+            max = Vector3.Maximize(max, meshMax);
+        }
+
+        const center = Vector3.Center(min, max);
+        camera.setTarget(center);
+
+        // Adjust camera radius to fit the model
+        const distance = Vector3.Distance(min, max);
+        camera.radius = distance * 1.5; // Adjust the multiplier as needed
+    }
   }
 }
 
