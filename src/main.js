@@ -1,8 +1,5 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
@@ -10,6 +7,8 @@ import { CameraManager } from "./cameraManager.js";
 
 // Import the loaders package to ensure all loaders are registered
 import "@babylonjs/loaders";
+// Import the scene helpers to add the createDefaultEnvironment function
+import "@babylonjs/core/Helpers/sceneHelpers";
 
 /**
  * Main application class.
@@ -47,33 +46,18 @@ class App {
   }
 
   /**
-   * Creates the basic scene with lights and an environment texture.
+   * Creates the basic scene with an environment texture.
    */
   _createScene() {
     const scene = new Scene(this._engine);
 
-    const hdrTexture = CubeTexture.CreateFromPrefilteredData("/studio_environment.hdr", scene);
-    console.log(`🌅 ${hdrTexture==null} HDR environment texture loaded successfully.`);
-    scene.environmentTexture = hdrTexture;
-    // This is the standard method for loading an HDR environment texture.
-    //const hdrTexture = new CubeTexture("/studio_environment.hdr", scene);
-    //scene.createDefaultSkybox(hdrTexture, true, 1000, 0.5);
-
-    // Reduce the intensity of the hemispheric light as the HDR provides ambient light
-    const hemiLight = new HemisphericLight("hemiLight", new Vector3(0, 1, 0), scene);
-    hemiLight.intensity = 0.1;
-
-    // Main directional light
-    const dirLight = new DirectionalLight("dirLight", new Vector3(1, -1, -1).normalize(), scene);
-    dirLight.intensity = 0.8;
-
-    // Fill light
-    const fillLight = new DirectionalLight("fillLight", new Vector3(-1, -0.5, -1).normalize(), scene);
-    fillLight.intensity = 0.4;
-
-    // Back light
-    const backLight = new DirectionalLight("backLight", new Vector3(-1, 1, 1).normalize(), scene);
-    backLight.intensity = 0.6;
+    // This is the correct, modern way to load an HDR environment.
+    // It creates the skybox and sets the environment texture for reflections.
+    scene.createDefaultEnvironment({
+        texture: "/studio_environment.hdr",
+        createSkybox: true,
+        skyboxSize: 1000
+    });
 
     return scene;
   }

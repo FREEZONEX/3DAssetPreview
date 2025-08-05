@@ -57,7 +57,7 @@ export class ModelManager {
                     const pbrMaterial = mesh.material;
                     // Make it metallic while preserving its original color
                     pbrMaterial.metallic = 0.9;
-                    pbrMaterial.roughness = 0.4;
+                    pbrMaterial.roughness = 0.3;
                     pbrMaterial.clearCoat.isEnabled = true;
                     pbrMaterial.clearCoat.intensity = 0.25;
                 }
