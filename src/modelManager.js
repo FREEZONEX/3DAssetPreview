@@ -12,6 +12,8 @@ export class ModelManager {
     _meshData = [];
     /** @type {import("@babylonjs/core").Vector3} */
     _modelCenter;
+    /** @type {import("@babylonjs/core").AbstractMesh} */
+    _rootMesh;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -28,18 +30,25 @@ export class ModelManager {
     }
 
     /**
+     * The root mesh of the loaded model.
+     */
+    getRootMesh() {
+        return this._rootMesh;
+    }
+
+    /**
      * Loads a 3D model and prepares it for interaction.
      * @param {string} modelPath
-     * @returns {Promise<{center: Vector3, size: number}>} Information about the loaded model.
+     * @returns {Promise<ModelManager>} The instance of the model manager.
      */
     async load(modelPath) {
         const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, this._scene);
 
-        const rootMesh = result.meshes[0];
-        const boundingInfo = rootMesh.getHierarchyBoundingVectors();
+        this._rootMesh = result.meshes[0];
+        const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
         this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
 
-        const allMeshes = rootMesh.getChildMeshes(false);
+        const allMeshes = this._rootMesh.getChildMeshes(false);
         allMeshes.forEach(mesh => {
             if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
                 const meshBoundingInfo = mesh.getBoundingInfo();
@@ -62,9 +71,7 @@ export class ModelManager {
 
         console.log(`✅ ModelManager: Processed ${this._meshData.length} meshes.`);
         
-        const modelSize = Vector3.Distance(boundingInfo.min, boundingInfo.max);
-        
-        return { center: this._modelCenter, size: modelSize };
+        return this;
     }
 
     /**

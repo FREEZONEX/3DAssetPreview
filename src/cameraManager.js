@@ -1,5 +1,6 @@
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavior";
 
 /**
  * Manages the scene's camera, including its creation, configuration, and behavior.
@@ -7,8 +8,6 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 export class CameraManager {
     /** @type {import("@babylonjs/core").ArcRotateCamera} */
     camera;
-    /** @type {import("@babylonjs/core").Vector3} */
-    _lockedTarget = null;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -17,7 +16,6 @@ export class CameraManager {
     constructor(scene, canvas) {
         this.camera = this._createCamera(scene, canvas);
         this._configureCamera();
-        this._setupCustomPanning(scene);
     }
 
     /**
@@ -26,8 +24,7 @@ export class CameraManager {
      * @param {HTMLCanvasElement} canvas
      */
     _createCamera(scene, canvas) {
-        const camera = new ArcRotateCamera("camera1", 0, 0, 0, new Vector3(0, 5, -10), scene);
-        camera.setTarget(Vector3.Zero());
+        const camera = new ArcRotateCamera("camera1", -Math.PI / 2, Math.PI / 2.5, 10, Vector3.Zero(), scene);
         camera.attachControl(canvas, true);
         return camera;
     }
@@ -36,59 +33,41 @@ export class CameraManager {
      * Configures camera settings for a better user experience.
      */
     _configureCamera() {
-        // Prevent zooming through the model's center
-        this.camera.lowerRadiusLimit = 0.1;
+        // Set clipping planes
+        this.camera.minZ = 0.1;
+        this.camera.maxZ = 1000;
 
-        // Adjust input speeds for smoother interaction
-        this.camera.inputs.attached.mousewheel.wheelPrecision = 10;
-        this.camera.inputs.attached.pointers.panningSensibility = 1000;
-        this.camera.inputs.attached.pointers.angularSensibilityX = 500;
-        this.camera.inputs.attached.pointers.angularSensibilityY = 500;
-        
-        console.log("📷 CameraManager: Camera configured.");
-    }
+        // Enable inertia for smoother panning and rotation
+        this.camera.inertia = 0.5;
+        this.camera.panningInertia = 0.5;
 
-    /**
-     * Sets up custom panning behavior that always looks at the target.
-     * @param {import("@babylonjs/core").Scene} scene
-     */
-    _setupCustomPanning(scene) {
-        // Use onBeforeRenderObservable to continuously enforce target locking during interactions
-        scene.onBeforeRenderObservable.add(() => {
-            if (this._lockedTarget) {
-                // Force the camera to always look at the locked target
-                this.camera.setTarget(this._lockedTarget);
-            }
-        });
-        
-        console.log("🔒 CameraManager: Custom panning behavior set up.");
+        // Configure zooming behavior
+        this.camera.inputs.attached.mousewheel.wheelDeltaPercentage = 0.01;
+        this.camera.lowerRadiusLimit = 1;
+
+        // Adjust sensitivity
+        this.camera.panningSensibility = 500; // Lower is more sensitive
+        this.camera.angularSensibilityX = 1000; // Lower is more sensitive
+        this.camera.angularSensibilityY = 1000; // Lower is more sensitive
+
+        console.log("📷 CameraManager: Camera configured with improved controls.");
     }
 
     /**
      * Adjusts the camera to focus on and frame the loaded model.
-     * @param {import("@babylonjs/core").Vector3} modelCenter
-     * @param {number} modelSize
+     * @param {import("@babylonjs/core").AbstractMesh} rootMesh
      */
-    frameModel(modelCenter, modelSize) {
-        this.camera.setTarget(modelCenter);
-        this.camera.radius = modelSize * 1.5;
-        this._lockedTarget = modelCenter.clone();
-    }
-
-    /**
-     * Locks the camera's rotation target to a specific point.
-     * @param {import("@babylonjs/core").Vector3} targetPoint
-     */
-    lockTarget(targetPoint) {
-        if (targetPoint) {
-            this._lockedTarget = targetPoint.clone();
+    frameModel(rootMesh) {
+        // Use FramingBehavior to automatically frame the model
+        this.camera.useFramingBehavior = true;
+        const framingBehavior = this.camera.getBehaviorByName("Framing");
+        if (framingBehavior) {
+            framingBehavior.framingTime = 1000; // Animation time in ms
+            framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
+            framingBehavior.zoomOnBoundingInfo(rootMesh.getHierarchyBoundingVectors().min, rootMesh.getHierarchyBoundingVectors().max);
         }
-    }
-
-    /**
-     * Temporarily unlocks the target (useful for special camera movements).
-     */
-    unlockTarget() {
-        this._lockedTarget = null;
+        
+        // Set the camera target to the model's center for rotation
+        this.camera.setTarget(rootMesh.getAbsolutePosition());
     }
 }

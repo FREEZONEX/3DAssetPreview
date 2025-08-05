@@ -6,6 +6,7 @@ import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { Vector3 } from "@babylonjs/core";
+
 /**
  * Main application class.
  * Orchestrates the Engine, Scene, and all managers.
@@ -68,12 +69,10 @@ class App {
    * Initializes the application by loading the model and starting the render loop.
    */
   async _initialize() {
-    const modelInfo = await this._modelManager.load("kawasakiRobot.glb");
-    this._cameraManager.frameModel(modelInfo.center, modelInfo.size);
+    const modelManager = await this._modelManager.load("kawasakiRobot.glb");
+    this._cameraManager.frameModel(modelManager.getRootMesh());
     
-    // The camera will now automatically maintain its focus on the model center
-    // during all interactions (panning, rotating, zooming)
-    console.log("✅ Camera locked to model center during all interactions");
+    console.log("✅ Camera framed and locked to model center.");
     
     this._engine.runRenderLoop(() => {
       this._scene.render();
