@@ -1,15 +1,14 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
-import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import "@babylonjs/loaders/glTF";
 import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
-
+import { CameraManager } from "./cameraManager.js";
+import { Vector3 } from "@babylonjs/core";
 /**
  * Main application class.
- * Orchestrates the Engine, Scene, ModelManager, and UIManager.
+ * Orchestrates the Engine, Scene, and all managers.
  */
 class App {
   /** @type {HTMLCanvasElement} */
@@ -22,6 +21,8 @@ class App {
   _modelManager;
   /** @type {UIManager} */
   _uiManager;
+  /** @type {CameraManager} */
+  _cameraManager;
 
   constructor() {
     this._canvas = document.getElementById("renderCanvas");
@@ -32,6 +33,7 @@ class App {
     this._engine = new Engine(this._canvas, true);
     this._scene = this._createScene();
     
+    this._cameraManager = new CameraManager(this._scene, this._canvas);
     this._modelManager = new ModelManager(this._scene);
     this._uiManager = new UIManager();
 
@@ -40,18 +42,12 @@ class App {
   }
 
   /**
-   * Creates the basic scene with a camera and a light.
+   * Creates the basic scene with a light. Camera is handled by CameraManager.
    */
   _createScene() {
     const scene = new Scene(this._engine);
-
-    const camera = new ArcRotateCamera("camera1", 0, 0, 0, new Vector3(0, 5, -10), scene);
-    camera.setTarget(Vector3.Zero());
-    camera.attachControl(this._canvas, true);
-
     const light = new HemisphericLight("light1", new Vector3(0, 1, 0), scene);
     light.intensity = 1;
-
     return scene;
   }
 
@@ -59,12 +55,10 @@ class App {
    * Sets up event listeners for UI interactions and window resizing.
    */
   _setupEventListeners() {
-    // Listen for changes from the UI manager
     this._uiManager.onExplosionFactorChanged.add((factor) => {
       this._modelManager.applyExplosion(factor);
     });
 
-    // Handle window resizing
     window.addEventListener("resize", () => {
       this._engine.resize();
     });
@@ -74,7 +68,12 @@ class App {
    * Initializes the application by loading the model and starting the render loop.
    */
   async _initialize() {
-    await this._modelManager.load("kawasakiRobot.glb", this._scene.activeCamera);
+    const modelInfo = await this._modelManager.load("kawasakiRobot.glb");
+    this._cameraManager.frameModel(modelInfo.center, modelInfo.size);
+    
+    // The camera will now automatically maintain its focus on the model center
+    // during all interactions (panning, rotating, zooming)
+    console.log("✅ Camera locked to model center during all interactions");
     
     this._engine.runRenderLoop(() => {
       this._scene.render();

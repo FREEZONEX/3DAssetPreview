@@ -21,11 +21,18 @@ export class ModelManager {
     }
 
     /**
+     * The calculated center of the loaded model.
+     */
+    get modelCenter() {
+        return this._modelCenter;
+    }
+
+    /**
      * Loads a 3D model and prepares it for interaction.
      * @param {string} modelPath
-     * @param {import("@babylonjs/core").ArcRotateCamera} camera
+     * @returns {Promise<{center: Vector3, size: number}>} Information about the loaded model.
      */
-    async load(modelPath, camera) {
+    async load(modelPath) {
         const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, this._scene);
 
         const rootMesh = result.meshes[0];
@@ -55,10 +62,9 @@ export class ModelManager {
 
         console.log(`✅ ModelManager: Processed ${this._meshData.length} meshes.`);
         
-        // Adjust camera to fit the model
-        camera.setTarget(this._modelCenter);
-        const distance = Vector3.Distance(boundingInfo.min, boundingInfo.max);
-        camera.radius = distance * 1.5;
+        const modelSize = Vector3.Distance(boundingInfo.min, boundingInfo.max);
+        
+        return { center: this._modelCenter, size: modelSize };
     }
 
     /**
