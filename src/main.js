@@ -2,11 +2,14 @@ import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
-import "@babylonjs/loaders/glTF";
+import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
-import { Vector3 } from "@babylonjs/core";
+
+// Import the loaders package to ensure all loaders are registered
+import "@babylonjs/loaders";
 
 /**
  * Main application class.
@@ -44,24 +47,31 @@ class App {
   }
 
   /**
-   * Creates the basic scene with lights. Camera is handled by CameraManager.
+   * Creates the basic scene with lights and an environment texture.
    */
   _createScene() {
     const scene = new Scene(this._engine);
 
-    // Soft, global ambient light to prevent pure black shadows
+    const hdrTexture = CubeTexture.CreateFromPrefilteredData("/studio_environment.hdr", scene);
+    console.log(`🌅 ${hdrTexture==null} HDR environment texture loaded successfully.`);
+    scene.environmentTexture = hdrTexture;
+    // This is the standard method for loading an HDR environment texture.
+    //const hdrTexture = new CubeTexture("/studio_environment.hdr", scene);
+    //scene.createDefaultSkybox(hdrTexture, true, 1000, 0.5);
+
+    // Reduce the intensity of the hemispheric light as the HDR provides ambient light
     const hemiLight = new HemisphericLight("hemiLight", new Vector3(0, 1, 0), scene);
-    hemiLight.intensity = 0.15;
+    hemiLight.intensity = 0.1;
 
-    // 1. Key Light: The main light source, from the front-left.
-    const keyLight = new DirectionalLight("keyLight", new Vector3(1, -1, -1).normalize(), scene);
-    keyLight.intensity = 0.8;
+    // Main directional light
+    const dirLight = new DirectionalLight("dirLight", new Vector3(1, -1, -1).normalize(), scene);
+    dirLight.intensity = 0.8;
 
-    // 2. Fill Light: Softer light from the front-right to fill in shadows.
+    // Fill light
     const fillLight = new DirectionalLight("fillLight", new Vector3(-1, -0.5, -1).normalize(), scene);
-    fillLight.intensity = 0.4; // Roughly half the intensity of the key light
+    fillLight.intensity = 0.4;
 
-    // 3. Back Light (Rim Light): From behind to separate the model from the background.
+    // Back light
     const backLight = new DirectionalLight("backLight", new Vector3(-1, 1, 1).normalize(), scene);
     backLight.intensity = 0.6;
 
