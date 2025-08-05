@@ -1,5 +1,6 @@
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
+import { PBRMaterial } from "@babylonjs/core/Materials/pbr/pbrMaterial";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
 /**
@@ -51,6 +52,16 @@ export class ModelManager {
         const allMeshes = this._rootMesh.getChildMeshes(false);
         allMeshes.forEach(mesh => {
             if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
+                // Check if the mesh has a PBR material
+                if (mesh.material instanceof PBRMaterial) {
+                    const pbrMaterial = mesh.material;
+                    // Make it metallic while preserving its original color
+                    pbrMaterial.metallic = 0.9;
+                    pbrMaterial.roughness = 0.4;
+                    pbrMaterial.clearCoat.isEnabled = true;
+                    pbrMaterial.clearCoat.intensity = 0.25;
+                }
+
                 const meshBoundingInfo = mesh.getBoundingInfo();
                 if (meshBoundingInfo) {
                     const meshWorldMatrix = mesh.getWorldMatrix();
@@ -69,7 +80,7 @@ export class ModelManager {
             }
         });
 
-        console.log(`✅ ModelManager: Processed ${this._meshData.length} meshes.`);
+        console.log(`✅ ModelManager: Applied PBR properties and processed ${this._meshData.length} meshes.`);
         
         return this;
     }
