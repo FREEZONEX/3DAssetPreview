@@ -8,6 +8,8 @@ import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavi
 export class CameraManager {
     /** @type {import("@babylonjs/core").ArcRotateCamera} */
     camera;
+    /** @type {import("@babylonjs/core").AbstractMesh} */
+    _rootMesh;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -58,16 +60,26 @@ export class CameraManager {
      * @param {import("@babylonjs/core").AbstractMesh} rootMesh
      */
     frameModel(rootMesh) {
+        this._rootMesh = rootMesh;
         // Use FramingBehavior to automatically frame the model
         this.camera.useFramingBehavior = true;
         const framingBehavior = this.camera.getBehaviorByName("Framing");
         if (framingBehavior) {
             framingBehavior.framingTime = 1000; // Animation time in ms
             framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
-            framingBehavior.zoomOnBoundingInfo(rootMesh.getHierarchyBoundingVectors().min, rootMesh.getHierarchyBoundingVectors().max);
+            framingBehavior.zoomOnBoundingInfo(this._rootMesh.getHierarchyBoundingVectors().min, this._rootMesh.getHierarchyBoundingVectors().max);
         }
         
         // Set the camera target to the model's center for rotation
-        this.camera.setTarget(rootMesh.getAbsolutePosition());
+        this.camera.setTarget(this._rootMesh.getAbsolutePosition());
+    }
+
+    /**
+     * Resets the camera to the initial framed position.
+     */
+    resetCamera() {
+        if (this._rootMesh) {
+            this.frameModel(this._rootMesh);
+        }
     }
 }

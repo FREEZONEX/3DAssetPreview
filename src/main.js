@@ -60,6 +60,10 @@ class App {
       this._modelManager.applyExplosion(factor);
     });
 
+    this._uiManager.onHomeButtonClicked.add(() => {
+      this._cameraManager.resetCamera();
+    });
+
     window.addEventListener("resize", () => {
       this._engine.resize();
     });
