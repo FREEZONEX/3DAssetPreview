@@ -15,6 +15,10 @@ export class ModelManager {
     _modelCenter;
     /** @type {import("@babylonjs/core").AbstractMesh} */
     _rootMesh;
+    /** @type {import("@babylonjs/core").AbstractMesh} */
+    _groundMesh;
+    /** @type {import("@babylonjs/core").Vector3} */
+    _groundInitialPosition;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -49,15 +53,19 @@ export class ModelManager {
         const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
         this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
 
+        // Find and store the ground mesh
+        this._groundMesh = this._scene.getMeshByName("BackgroundPlane");
+        if (this._groundMesh) {
+            this._groundInitialPosition = this._groundMesh.position.clone();
+        }
+
         const allMeshes = this._rootMesh.getChildMeshes(false);
         allMeshes.forEach(mesh => {
             if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
-                // Check if the mesh has a PBR material
                 if (mesh.material instanceof PBRMaterial) {
                     const pbrMaterial = mesh.material;
-                    // Make it metallic while preserving its original color
                     pbrMaterial.metallic = 0.9;
-                    pbrMaterial.roughness = 0.3;
+                    pbrMaterial.roughness = 0.4;
                     pbrMaterial.clearCoat.isEnabled = true;
                     pbrMaterial.clearCoat.intensity = 0.25;
                 }
@@ -95,5 +103,12 @@ export class ModelManager {
             const newAbsolutePosition = data.initialAbsolutePosition.add(worldOffset);
             data.mesh.setAbsolutePosition(newAbsolutePosition);
         });
+
+        // Move the ground plane down
+        if (this._groundMesh) {
+            const groundOffset = new Vector3(0, -explosionFactor / 2, 0);
+            this._groundMesh.position = this._groundInitialPosition.add(groundOffset);
+        }
     }
 }
+
