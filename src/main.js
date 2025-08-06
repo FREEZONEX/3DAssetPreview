@@ -5,15 +5,20 @@ import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
-import { CubeTexture } from
-     "@babylonjs/core/Materials/Textures/cubeTexture";
+import { CubeTexture } from "@babylonjs/core/Materials/Textures/cubeTexture";
 // Import the strategies
 import { CenterExplosionStrategy } from "./strategies/CenterExplosionStrategy.js";
 import { SpaceFillingStrategy } from "./strategies/SpaceFillingStrategy.js";
 
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
+import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavior";
 // Import the loaders package to ensure all loaders are registered
 import "@babylonjs/loaders";
+import "@babylonjs/core";
 import  "@babylonjs/core/Helpers/sceneHelpers"; 
+import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
+import "@babylonjs/core/Rendering/prePassRendererSceneComponent";
+import "@babylonjs/core/Rendering/geometryBufferRendererSceneComponent";
 /**
  * Main application class.
  * Orchestrates the Engine, Scene, and all managers.
@@ -72,6 +77,8 @@ class App {
     );
     //scene.environmentTexture = envTexture;
     scene.clearColor = new Color4(0.1, 0.1, 0.1, 1); // Set a dark background color
+    
+    //scene.ambientColor = new Color3(0.2, 0.2, 0.2); // Set a dark ambient color
     return scene;
   }
 
@@ -104,7 +111,35 @@ class App {
 
     const modelManager = await this._modelManager.load("Test2.glb");
     this._cameraManager.frameModel(modelManager.getRootMesh());
+
     
+    // --- Setup Ambient Occlusion ---
+    const assoRatio={
+      ssaoRatio:0.5,
+      blurRatio:0.5,
+      ssaoSamples:16,
+    }
+    const ssao = new SSAO2RenderingPipeline(
+      "ssao",
+      this._scene,
+      assoRatio
+    );
+    ssao.radius = 1; // Adjust the radius for better effect
+    ssao.totalStrength = 100; // Adjust the strength of the SSAO
+    ssao.expensiveBlur = true; // Enable expensive blur for better quality
+
+    this._scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline("ssao", this._cameraManager.camera);
+
+    // Use the correct property to include meshes in the AO pipeline
+    const ground = this._scene.getMeshByName("BackgroundPlane");
+    console.log("Ground mesh:", ground.name);
+    const robotMeshes = modelManager._modelData.meshData.map(data => data.mesh);
+    if (ground) {
+        ssao.includeMeshes = [ground, ...robotMeshes];
+    } else {
+        ssao.includeMeshes = robotMeshes;
+    }
+
     console.log("✅ Camera framed and locked to model center.");
     
     this._engine.runRenderLoop(() => {
