@@ -32,6 +32,8 @@ class App {
   _uiManager;
   /** @type {CameraManager} */
   _cameraManager;
+  /** @type {SceneManager} */
+  _sceneManager;
 
   constructor() {
     this._canvas = document.getElementById("renderCanvas");
@@ -42,8 +44,8 @@ class App {
     this._engine = new Engine(this._canvas, true);
     
     // Create managers
-    const sceneManager = new SceneManager(this._engine);
-    this._scene = sceneManager.createScene();
+    this._sceneManager = new SceneManager(this._engine); // Store reference
+    this._scene = this._sceneManager.createScene();
     this._cameraManager = new CameraManager(this._scene, this._canvas);
     this._modelManager = new ModelManager(this._scene);
     this._uiManager = new UIManager();
@@ -80,7 +82,8 @@ class App {
     this._cameraManager.frameModel(modelManager.getRootMesh());
 
     // --- Setup Ambient Occlusion and Ground Material ---
-    this._setupPostProcessing();
+    const robotMeshes = this._modelManager._modelData.meshData.map(data => data.mesh);
+    this._sceneManager.setupPostProcessing(this._cameraManager.camera, robotMeshes);
 
     console.log("✅ Application initialized.");
     
@@ -88,57 +91,7 @@ class App {
       this._scene.render();
     });
   }
-
-  _setupPostProcessing() {
-    const ssao = new SSAO2RenderingPipeline(
-      "ssao",
-      this._scene,
-      {
-        ssaoRatio: 0.5,
-        blurRatio: 0.5,
-        ssaoSamples: 32,
-      }
-    );
-    ssao.radius = 0.5;
-    ssao.totalStrength = 1.5;
-    ssao.expensiveBlur = true;
-
-    this._scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline("ssao", this._cameraManager.camera);
-
-    const ground = this._scene.getMeshByName("BackgroundPlane");
-    const robotMeshes = this._modelManager._modelData.meshData.map(data => data.mesh);
-
-    if (ground) {
-        const groundPbrMaterial = new PBRMaterial("groundPbr", this._scene);
-        groundPbrMaterial.albedoColor = new Color4(0.2, 0.2, 0.2, 1);
-        groundPbrMaterial.metallic = 0.2;
-        groundPbrMaterial.roughness = 0.8;
-
-        const textureResolution = 512;
-        const dynamicTexture = new DynamicTexture("dynamic texture", textureResolution, this._scene, true);
-        const textureContext = dynamicTexture.getContext();
-
-        const centerX = textureResolution / 2;
-        const centerY = textureResolution / 2;
-        const radius = textureResolution / 2;
-        const gradient = textureContext.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
-        gradient.addColorStop(0, "white");
-        gradient.addColorStop(1, "black");
-
-        textureContext.fillStyle = gradient;
-        textureContext.fillRect(0, 0, textureResolution, textureResolution);
-        dynamicTexture.update();
-
-        groundPbrMaterial.opacityTexture = dynamicTexture;
-        groundPbrMaterial.opacityTexture.getAlphaFromRGB = true;
-
-        ground.material = groundPbrMaterial;
-
-        ssao.includeMeshes = [ground, ...robotMeshes];
-    } else {
-        ssao.includeMeshes = robotMeshes;
-    }
-  }
+  
 }
 
 // --- START THE APP ---
