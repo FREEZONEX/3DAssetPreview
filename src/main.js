@@ -4,7 +4,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
-
+import { Color4 } from "@babylonjs/core/Maths/math.color";
 // Import the loaders package to ensure all loaders are registered
 import "@babylonjs/loaders";
 // Import the scene helpers to add the createDefaultEnvironment function
@@ -55,10 +55,10 @@ class App {
     // It creates the skybox and sets the environment texture for reflections.
     scene.createDefaultEnvironment({
         texture: "/studio_environment.hdr",
-        createSkybox: true,
+        createSkybox: false,
         skyboxSize: 1000
     });
-
+    scene.clearColor = new Color4(0.1, 0.1, 0.1, 1); // Set a dark background color
     return scene;
   }
 
@@ -83,7 +83,7 @@ class App {
    * Initializes the application by loading the model and starting the render loop.
    */
   async _initialize() {
-    const modelManager = await this._modelManager.load("kawasakiRobot.glb");
+    const modelManager = await this._modelManager.load("Test2.glb");
     this._cameraManager.frameModel(modelManager.getRootMesh());
     
     console.log("✅ Camera framed and locked to model center.");

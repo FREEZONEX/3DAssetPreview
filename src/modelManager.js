@@ -2,6 +2,9 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Mesh } from "@babylonjs/core/Meshes/mesh";
 import { PBRMaterial } from "@babylonjs/core/Materials/pbr/pbrMaterial";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { Color3 } from "@babylonjs/core/Maths/math.color";
 
 /**
  * Manages loading, processing, and manipulating 3D models.
@@ -53,6 +56,14 @@ export class ModelManager {
         const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
         this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
 
+        // Create a sphere for visualizing the model center
+        const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.1 }, this._scene);
+        centerSphere.position = this._modelCenter;
+        const sphereMaterial = new StandardMaterial("centerSphereMaterial", this._scene);
+        sphereMaterial.diffuseColor = new Color3(1, 0, 0); // Red
+        centerSphere.material = sphereMaterial;
+        centerSphere.isPickable = false;
+
         // Find and store the ground mesh
         this._groundMesh = this._scene.getMeshByName("BackgroundPlane");
         if (this._groundMesh) {
@@ -64,10 +75,17 @@ export class ModelManager {
             if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
                 if (mesh.material instanceof PBRMaterial) {
                     const pbrMaterial = mesh.material;
-                    pbrMaterial.metallic = 0.9;
-                    pbrMaterial.roughness = 0.4;
+                    pbrMaterial.metallic = 0.85;
+                    pbrMaterial.roughness = 0.1;
+                    //pbrMaterial.albedoColor = new Color3(1, 1, 1); // Red diffuse
+                    pbrMaterial.emissiveIntensity /= 2;
+                    
+                    //pbrMaterial.subSurface.isRefractionEnabled = true;
+                    //pbrMaterial.subSurface.refractionIntensity = 0.8;
+                    pbrMaterial.subSurface.tintColor = new Color3(0.5, 0.5, 0.5); // Gray tint
+                    
                     pbrMaterial.clearCoat.isEnabled = true;
-                    pbrMaterial.clearCoat.intensity = 0.25;
+                    pbrMaterial.clearCoat.intensity = 0.8;
                 }
 
                 const meshBoundingInfo = mesh.getBoundingInfo();
@@ -104,11 +122,12 @@ export class ModelManager {
             data.mesh.setAbsolutePosition(newAbsolutePosition);
         });
 
-        // Move the ground plane down
+        // Move the ground plane down at the same speed as the explosion
         if (this._groundMesh) {
-            const groundOffset = new Vector3(0, -explosionFactor / 2, 0);
+            const groundOffset = new Vector3(0, -explosionFactor, 0);
             this._groundMesh.position = this._groundInitialPosition.add(groundOffset);
         }
     }
 }
+
 
