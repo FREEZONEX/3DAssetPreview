@@ -57,10 +57,10 @@ export class ModelManager {
         this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
 
         // Create a sphere for visualizing the model center
-        const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.1 }, this._scene);
+        const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.05 }, this._scene);
         centerSphere.position = this._modelCenter;
-        const sphereMaterial = new StandardMaterial("centerSphereMaterial", this._scene);
-        sphereMaterial.diffuseColor = new Color3(1, 0, 0); // Red
+        const sphereMaterial = new PBRMaterial("centerSphereMaterial", this._scene);
+        sphereMaterial.albedoColor = new Color3(1, 0, 0); // Red
         centerSphere.material = sphereMaterial;
         centerSphere.isPickable = false;
 
@@ -75,8 +75,8 @@ export class ModelManager {
             if (mesh instanceof Mesh && mesh.getTotalVertices() > 0) {
                 if (mesh.material instanceof PBRMaterial) {
                     const pbrMaterial = mesh.material;
-                    pbrMaterial.metallic = 0.85;
-                    pbrMaterial.roughness = 0.1;
+                    pbrMaterial.metallic = 0.9;
+                    pbrMaterial.roughness = 0.2;
                     //pbrMaterial.albedoColor = new Color3(1, 1, 1); // Red diffuse
                     pbrMaterial.emissiveIntensity /= 2;
                     
