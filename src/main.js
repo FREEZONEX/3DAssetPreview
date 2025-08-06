@@ -5,16 +5,15 @@ import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
-
+import { CubeTexture } from
+     "@babylonjs/core/Materials/Textures/cubeTexture";
 // Import the strategies
 import { CenterExplosionStrategy } from "./strategies/CenterExplosionStrategy.js";
 import { SpaceFillingStrategy } from "./strategies/SpaceFillingStrategy.js";
 
 // Import the loaders package to ensure all loaders are registered
 import "@babylonjs/loaders";
-// Import the scene helpers to add the createDefaultEnvironment function
-import "@babylonjs/core/Helpers/sceneHelpers";
-
+import  "@babylonjs/core/Helpers/sceneHelpers"; 
 /**
  * Main application class.
  * Orchestrates the Engine, Scene, and all managers.
@@ -56,13 +55,22 @@ class App {
   _createScene() {
     const scene = new Scene(this._engine);
 
-    // This is the correct, modern way to load an HDR environment.
-    // It creates the skybox and sets the environment texture for reflections.
-    scene.createDefaultEnvironment({
-        texture: "/studio_environment.hdr",
-        createSkybox: false,
-        skyboxSize: 1000
-    });
+    // Load the .env environment texture
+    const envTexture = CubeTexture.CreateFromPrefilteredData("/environment.env", scene);
+
+ 
+    //scene.createDefaultSkybox(envTexture, true, 1000, 0.0,true);
+    scene.createDefaultEnvironment(
+      {
+        createGround: true,
+        groundSize: 10,
+        skyboxSize: 100000,
+        environmentTexture: envTexture,
+        skyboxColor: new Color4(0.0, 0.0, 0.0, 1), // Darker skybox color
+        groundColor: new Color4(0.2, 0.2, 0.2, 1), // Darker ground color
+      }
+    );
+    //scene.environmentTexture = envTexture;
     scene.clearColor = new Color4(0.1, 0.1, 0.1, 1); // Set a dark background color
     return scene;
   }
