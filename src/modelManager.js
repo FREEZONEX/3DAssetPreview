@@ -7,21 +7,25 @@ import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
 
 /**
+ * @typedef {import("./strategies/ExplosionStrategy.js").ExplosionStrategy} ExplosionStrategy
+ */
+
+/**
  * Manages loading, processing, and manipulating 3D models.
  */
 export class ModelManager {
     /** @type {import("@babylonjs/core").Scene} */
     _scene;
-    /** @type {Array<{mesh: import("@babylonjs/core").AbstractMesh, initialAbsolutePosition: import("@babylonjs/core").Vector3, direction: import("@babylonjs/core").Vector3}>} */
-    _meshData = [];
-    /** @type {import("@babylonjs/core").Vector3} */
-    _modelCenter;
+    /** @type {{meshData: Array<{mesh: import("@babylonjs/core").AbstractMesh, initialAbsolutePosition: import("@babylonjs/core").Vector3, direction: import("@babylonjs/core").Vector3}>, modelCenter: import("@babylonjs/core").Vector3, modelSize: import("@babylonjs/core").Vector3}} */
+    _modelData = { meshData: [], modelCenter: null, modelSize: null };
     /** @type {import("@babylonjs/core").AbstractMesh} */
     _rootMesh;
     /** @type {import("@babylonjs/core").AbstractMesh} */
     _groundMesh;
     /** @type {import("@babylonjs/core").Vector3} */
     _groundInitialPosition;
+    /** @type {ExplosionStrategy} */
+    _explosionStrategy;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -31,17 +35,18 @@ export class ModelManager {
     }
 
     /**
-     * The calculated center of the loaded model.
-     */
-    get modelCenter() {
-        return this._modelCenter;
-    }
-
-    /**
      * The root mesh of the loaded model.
      */
     getRootMesh() {
         return this._rootMesh;
+    }
+
+    /**
+     * Sets the explosion strategy to use.
+     * @param {ExplosionStrategy} strategy
+     */
+    setExplosionStrategy(strategy) {
+        this._explosionStrategy = strategy;
     }
 
     /**
@@ -54,11 +59,12 @@ export class ModelManager {
 
         this._rootMesh = result.meshes[0];
         const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
-        this._modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
+        this._modelData.modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
+        this._modelData.modelSize = boundingInfo.max.subtract(boundingInfo.min);
 
         // Create a sphere for visualizing the model center
         const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.05 }, this._scene);
-        centerSphere.position = this._modelCenter;
+        centerSphere.position = this._modelData.modelCenter; // Correctly use the new data structure
         const sphereMaterial = new PBRMaterial("centerSphereMaterial", this._scene);
         sphereMaterial.albedoColor = new Color3(1, 0, 0); // Red
         centerSphere.material = sphereMaterial;
@@ -82,7 +88,7 @@ export class ModelManager {
                     
                     //pbrMaterial.subSurface.isRefractionEnabled = true;
                     //pbrMaterial.subSurface.refractionIntensity = 0.8;
-                    pbrMaterial.subSurface.tintColor = new Color3(0.5, 0.5, 0.5); // Gray tint
+                   // pbrMaterial.subSurface.tintColor = new Color3(0.5, 0.5, 0.5); // Gray tint
                     
                     pbrMaterial.clearCoat.isEnabled = true;
                     pbrMaterial.clearCoat.intensity = 0.8;
@@ -93,11 +99,11 @@ export class ModelManager {
                     const meshWorldMatrix = mesh.getWorldMatrix();
                     const localCenter = meshBoundingInfo.boundingSphere.center;
                     const meshWorldCenter = Vector3.TransformCoordinates(localCenter, meshWorldMatrix);
-                    const direction = meshWorldCenter.subtract(this._modelCenter).normalize();
+                    const direction = meshWorldCenter.subtract(this._modelData.modelCenter).normalize();
                     
                     const initialAbsolutePosition = mesh.getAbsolutePosition().clone();
                     
-                    this._meshData.push({
+                    this._modelData.meshData.push({
                         mesh: mesh,
                         initialAbsolutePosition: initialAbsolutePosition,
                         direction: direction
@@ -106,23 +112,26 @@ export class ModelManager {
             }
         });
 
-        console.log(`✅ ModelManager: Applied PBR properties and processed ${this._meshData.length} meshes.`);
+        console.log(`✅\ ModelManager: Applied PBR properties and processed ${this._modelData.meshData.length} meshes.`);
         
         return this;
     }
 
     /**
-     * Applies an explosion effect to the model.
+     * Applies an explosion effect to the model using the current strategy.
      * @param {number} explosionFactor
      */
     applyExplosion(explosionFactor) {
-        this._meshData.forEach((data) => {
-            const worldOffset = data.direction.scale(explosionFactor);
-            const newAbsolutePosition = data.initialAbsolutePosition.add(worldOffset);
-            data.mesh.setAbsolutePosition(newAbsolutePosition);
-        });
+        if (!this._explosionStrategy) {
+            console.warn("No explosion strategy has been set.");
+            return;
+        }
 
-        // Move the ground plane down at the same speed as the explosion
+        // Delegate the explosion logic to the current strategy
+        this._explosionStrategy.apply(this._modelData, explosionFactor);
+
+        // The ground plane can still be handled separately if desired,
+        // or its logic could be moved into the strategies themselves.
         if (this._groundMesh) {
             const groundOffset = new Vector3(0, -explosionFactor, 0);
             this._groundMesh.position = this._groundInitialPosition.add(groundOffset);

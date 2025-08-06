@@ -5,6 +5,11 @@ import { ModelManager } from "./modelManager.js";
 import { UIManager } from "./uiManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
+
+// Import the strategies
+import { CenterExplosionStrategy } from "./strategies/CenterExplosionStrategy.js";
+import { SpaceFillingStrategy } from "./strategies/SpaceFillingStrategy.js";
+
 // Import the loaders package to ensure all loaders are registered
 import "@babylonjs/loaders";
 // Import the scene helpers to add the createDefaultEnvironment function
@@ -83,6 +88,12 @@ class App {
    * Initializes the application by loading the model and starting the render loop.
    */
   async _initialize() {
+    // --- Set the explosion strategy ---
+    // You can choose which strategy to use here.
+    this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
+    // Or, for a different effect, uncomment the line below:
+    // this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
+
     const modelManager = await this._modelManager.load("Test2.glb");
     this._cameraManager.frameModel(modelManager.getRootMesh());
     

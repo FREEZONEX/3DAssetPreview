@@ -30,7 +30,7 @@ export class UIManager {
         uiPanel.maxWidth = "800px";
         //uiPanel.height = "200";
  
-        uiPanel.thickness = 2; // No outline for the main panel
+        uiPanel.thickness = 0; // No outline for the main panel
         uiPanel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
         uiPanel.paddingTop = "5%";
         uiPanel.paddingBottom = "5%";
