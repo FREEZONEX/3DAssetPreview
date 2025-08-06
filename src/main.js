@@ -16,6 +16,8 @@ import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavi
 import "@babylonjs/loaders";
 import "@babylonjs/core";
 import  "@babylonjs/core/Helpers/sceneHelpers"; 
+import { PBRMaterial } from "@babylonjs/core/Materials/pbr/pbrMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
 import "@babylonjs/core/Rendering/prePassRendererSceneComponent";
 import "@babylonjs/core/Rendering/geometryBufferRendererSceneComponent";
@@ -117,24 +119,53 @@ class App {
     const assoRatio={
       ssaoRatio:0.5,
       blurRatio:0.5,
-      ssaoSamples:16,
+      ssaoSamples:32,
     }
     const ssao = new SSAO2RenderingPipeline(
       "ssao",
       this._scene,
       assoRatio
     );
-    ssao.radius = 1; // Adjust the radius for better effect
-    ssao.totalStrength = 100; // Adjust the strength of the SSAO
+    ssao.radius = 0.5; // Adjust the radius for better effect
+    ssao.totalStrength = 1.5; // Adjust the strength of the SSAO
     ssao.expensiveBlur = true; // Enable expensive blur for better quality
 
     this._scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline("ssao", this._cameraManager.camera);
 
-    // Use the correct property to include meshes in the AO pipeline
+    // --- Configure meshes for AO and ground fade effect ---
     const ground = this._scene.getMeshByName("BackgroundPlane");
-    console.log("Ground mesh:", ground.name);
     const robotMeshes = modelManager._modelData.meshData.map(data => data.mesh);
+
     if (ground) {
+        // The default ground material is incompatible with AO. Swap it for a PBR material.
+        const groundPbrMaterial = new PBRMaterial("groundPbr", this._scene);
+        groundPbrMaterial.albedoColor = new Color4(0.2, 0.2, 0.2, 1);
+        groundPbrMaterial.metallic = 0.2;
+        groundPbrMaterial.roughness = 0.8;
+
+        // Create a dynamic texture for the opacity gradient
+        const textureResolution = 512;
+        const dynamicTexture = new DynamicTexture("dynamic texture", textureResolution, this._scene, true);
+        const textureContext = dynamicTexture.getContext();
+
+        // Draw the radial gradient
+        const centerX = textureResolution / 2;
+        const centerY = textureResolution / 2;
+        const radius = textureResolution / 2;
+        const gradient = textureContext.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+        gradient.addColorStop(0, "white");
+        gradient.addColorStop(1, "black");
+
+        textureContext.fillStyle = gradient;
+        textureContext.fillRect(0, 0, textureResolution, textureResolution);
+        dynamicTexture.update();
+
+        // Apply the opacity texture
+        groundPbrMaterial.opacityTexture = dynamicTexture;
+        groundPbrMaterial.opacityTexture.getAlphaFromRGB = true; // Use RGB values for alpha
+
+        ground.material = groundPbrMaterial;
+
         ssao.includeMeshes = [ground, ...robotMeshes];
     } else {
         ssao.includeMeshes = robotMeshes;
