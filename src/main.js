@@ -1,12 +1,12 @@
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { SceneManager } from "./sceneManager.js";
 import { ModelManager } from "./modelManager.js";
-import { UIManager } from "./uiManager.js";
+import { JsonUIManager } from "./JsonUIManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { CenterExplosionStrategy } from "./strategies/CenterExplosionStrategy.js";
 import {SpaceFillingStrategy} from "./strategies/SpaceFillingStrategy.js";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
-import { PBRMaterial } from "@babylonjs/core/Materials/pbr/pbrMaterial";
+import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 
@@ -49,7 +49,7 @@ class App {
     this._scene = this._sceneManager.createScene();
     this._cameraManager = new CameraManager(this._scene, this._canvas);
     this._modelManager = new ModelManager(this._scene);
-    this._uiManager = new UIManager();
+    this._uiManager = new JsonUIManager();
 
     this._setupEventListeners();
     this._initialize();
@@ -59,6 +59,7 @@ class App {
    * Sets up event listeners for UI interactions and window resizing.
    */
   _setupEventListeners() {
+    /*
     this._uiManager.onExplosionFactorChanged.add((factor) => {
       this._modelManager.applyExplosion(factor);
     });
@@ -66,6 +67,7 @@ class App {
     this._uiManager.onHomeButtonClicked.add(() => {
       this._cameraManager.resetCamera();
     });
+    */
 
     window.addEventListener("resize", () => {
       this._engine.resize();
@@ -76,6 +78,10 @@ class App {
    * Initializes the application by loading the model and starting the render loop.
    */
   async _initialize() {
+    // --- Load the UI ---
+    await this._uiManager.loadUIFromJSON("/guiTexture.json");
+    this._uiManager.fixLayout();
+
     // --- Set the explosion strategy ---
     this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
 
