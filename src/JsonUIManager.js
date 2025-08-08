@@ -4,6 +4,7 @@ import { Control } from "@babylonjs/gui/2D/controls/control";
 import * as GUI from "@babylonjs/gui";
 import { Image } from "@babylonjs/gui/2D/controls/image";
 import { Rectangle } from "@babylonjs/gui/2D/controls/rectangle";
+import { Observable } from "@babylonjs/core/Misc/observable";
 
 /**
  * Manages the UI loaded from a JSON definition.
@@ -11,6 +12,10 @@ import { Rectangle } from "@babylonjs/gui/2D/controls/rectangle";
 export class JsonUIManager {
     /** @type {AdvancedDynamicTexture} */
     _adt;
+    /** @type {Observable<void>} */
+    onHomeButtonClicked = new Observable();
+    /** @type {Observable<void>} */
+    onExpandButtonClicked = new Observable();
 
     constructor() {
         this._adt = AdvancedDynamicTexture.CreateFullscreenUI("JsonLoadedUI");
@@ -105,6 +110,20 @@ export class JsonUIManager {
         // --- Configure Button Icons ---
         this._configureButtonIcon("resetHome_button", "/rotate-ccw.svg");
         this._configureButtonIcon("expand_button", "/expand_ccw.svg");
-      
+
+        // --- Add Button Listeners ---
+        const homeButton = this._adt.getControlByName("resetHome_button");
+        if (homeButton) {
+            homeButton.onPointerClickObservable.add(() => {
+                this.onHomeButtonClicked.notifyObservers();
+            });
+        }
+
+        const expandButton = this._adt.getControlByName("expand_button");
+        if (expandButton) {
+            expandButton.onPointerClickObservable.add(() => {
+                this.onExpandButtonClicked.notifyObservers();
+            });
+        }
     }
 }

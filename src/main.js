@@ -59,15 +59,13 @@ class App {
    * Sets up event listeners for UI interactions and window resizing.
    */
   _setupEventListeners() {
-    /*
-    this._uiManager.onExplosionFactorChanged.add((factor) => {
-      this._modelManager.applyExplosion(factor);
-    });
-
     this._uiManager.onHomeButtonClicked.add(() => {
       this._cameraManager.resetCamera();
     });
-    */
+
+    this._uiManager.onExpandButtonClicked.add(() => {
+      this._engine.switchFullscreen(false);
+    });
 
     window.addEventListener("resize", () => {
       this._engine.resize();
