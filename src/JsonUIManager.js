@@ -3,6 +3,7 @@ import { Control } from "@babylonjs/gui/2D/controls/control";
 // Import the main GUI module to ensure all controls are registered
 import * as GUI from "@babylonjs/gui";
 import { Image } from "@babylonjs/gui/2D/controls/image";
+import { Rectangle } from "@babylonjs/gui/2D/controls/rectangle";
 
 /**
  * Manages the UI loaded from a JSON definition.
@@ -48,18 +49,47 @@ export class JsonUIManager {
     _configureButtonIcon(buttonName, iconUrl) {
         const buttonContainer = this._adt.getControlByName(buttonName);
         if (buttonContainer) {
-   
-            const icon = new Image(buttonName + "_icon", iconUrl);
-            //icon.stretch = Image.STRETCH_UNIFORM;
-            icon.width = "26%";
-            icon.height = "26%";
+            // Remove any percentage-based paddings that can cause drifting on resize
+            buttonContainer.paddingLeft = "0px";
+            buttonContainer.paddingRight = "0px";
+            buttonContainer.paddingTop = "0px";
+            buttonContainer.paddingBottom = "0px";
+            
+            // Remove previously added wrapper/icon if they exist to avoid duplicates
+            const prevWrapper = buttonContainer.getChildByName?.(buttonName + "_wrapper");
+            if (prevWrapper) {
+                buttonContainer.removeControl(prevWrapper);
+            }
 
+            // Create a full-size wrapper to center the icon inside StackPanel containers
+            const wrapper = new Rectangle(buttonName + "_wrapper");
+            wrapper.width = "100%";
+            wrapper.height = "100%";
+            wrapper.thickness = 0;
+            wrapper.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+            wrapper.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+            wrapper.paddingLeft = "0px";
+            wrapper.paddingRight = "0px";
+            wrapper.paddingTop = "0px";
+            wrapper.paddingBottom = "0px";
+
+            const icon = new Image(buttonName + "_icon", iconUrl);
+            icon.stretch = Image.STRETCH_UNIFORM;
+            icon.width = "70%"; // Scale within wrapper; stays centered
+            icon.height = "70%";
             icon.transformCenterX = 0.5;
             icon.transformCenterY = 0.5;
-
-            //icon.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
             icon.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
-            buttonContainer.addControl(icon);
+            icon.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+            icon.left = "0px";
+            icon.top = "0px";
+            icon.paddingLeft = "0px";
+            icon.paddingRight = "0px";
+            icon.paddingTop = "0px";
+            icon.paddingBottom = "0px";
+
+            wrapper.addControl(icon);
+            buttonContainer.addControl(wrapper);
             console.log(`✅ Icon '${iconUrl}' added to button '${buttonName}'.`);
         } else {
             console.warn(`Could not find button container for '${buttonName}'.`);
