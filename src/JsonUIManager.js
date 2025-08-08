@@ -46,20 +46,23 @@ export class JsonUIManager {
      * @private
      */
     _configureButtonIcon(buttonName, iconUrl) {
-        const button = this._adt.getControlByName(buttonName);
-        if (button) {
-            // Assuming the button is a container, we add an Image control to it.
+        const buttonContainer = this._adt.getControlByName(buttonName);
+        if (buttonContainer) {
+   
             const icon = new Image(buttonName + "_icon", iconUrl);
-            icon.stretch = Image.STRETCH_UNIFORM;
-            // Convert button.width to a numeric pixel value if it's a string like '32px'
-            let buttonWidthPx = typeof button.width === "string" ? parseInt(button.width, 10) : button.width;
-            icon.widthInPixels = buttonWidthPx; // Make the icon fill the button
+            //icon.stretch = Image.STRETCH_UNIFORM;
+            icon.width = "26%";
+            icon.height = "26%";
 
+            icon.transformCenterX = 0.5;
+            icon.transformCenterY = 0.5;
 
-            button.addControl(icon);
+            //icon.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+            icon.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_CENTER;
+            buttonContainer.addControl(icon);
             console.log(`✅ Icon '${iconUrl}' added to button '${buttonName}'.`);
         } else {
-            console.warn(`Could not find button with name '${buttonName}'.`);
+            console.warn(`Could not find button container for '${buttonName}'.`);
         }
     }
 
