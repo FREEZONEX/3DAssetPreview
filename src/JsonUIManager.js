@@ -81,16 +81,38 @@ export class JsonUIManager {
         newSlider.width = "100%"; // Fill the new container
         newSlider.height = "100%";
 
-        // --- Style it based on the original parts ---
-    // Swap colors: use original empty area as fill, and original progress as background (reversed visual)
-    newSlider.color = sliderArea.background; // filled portion color after drag
-    newSlider.background = progressRect.background; // unfilled track color
-        newSlider.borderColor = sliderArea.color;
-        newSlider.cornerRadius = sliderArea.cornerRadius;
-        newSlider.thumbWidth = 0; // Hide the default thumb
+    // --- Create custom track visuals to control thickness precisely ---
+    const trackHeight = progressRect.heightInPixels || Math.min(sliderContainer.heightInPixels, 8);
+    const customTrack = new GUI.Rectangle("customSliderTrack");
+    customTrack.width = "100%";
+    customTrack.heightInPixels = trackHeight;
+    customTrack.thickness = 0;
+    customTrack.background = sliderArea.background; // unfilled portion color
+    customTrack.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+    customTrack.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+    // Rounded pill shape
+    customTrack.cornerRadius = Math.round(trackHeight / 2);
 
-        // 3. Add the slider to our new container
-        sliderContainer.addControl(newSlider);
+    const customProgress = new GUI.Rectangle("customSliderProgress");
+    customProgress.widthInPixels = 0; // will expand with value
+    customProgress.heightInPixels = trackHeight;
+    customProgress.thickness = 0;
+    customProgress.background = progressRect.background; // filled portion color
+    customProgress.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+    customProgress.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+    customProgress.cornerRadius = Math.round(trackHeight / 2);
+
+    // Style slider but hide its own visual track so only custom rectangles show
+    newSlider.color = "#00000000"; // transparent
+    newSlider.background = "#00000000"; // transparent
+    newSlider.borderColor = "#00000000";
+    newSlider.cornerRadius = 0;
+    newSlider.thumbWidth = 0; // Hide the default thumb
+
+    // Add custom visuals first, then logical slider on top for pointer events
+    sliderContainer.addControl(customTrack);
+    sliderContainer.addControl(customProgress);
+    sliderContainer.addControl(newSlider);
 
         // 4. Add the complete component (slider container) to original parent
         const hostParent = originalParent || this._adt;
@@ -127,14 +149,17 @@ export class JsonUIManager {
             const explosionFactor = value / 50.0; // Example conversion
             this.onSliderValueChanged.notifyObservers(explosionFactor);
             updateIndicatorPosition();
+            // Update custom progress bar width
+            const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum || 1);
+            customProgress.widthInPixels = Math.round(percent * sliderContainer.widthInPixels);
         });
         
         // Manually trigger to set the initial indicator position
         newSlider.onValueChangedObservable.notifyObservers(newSlider.value);
 
-        // 7. Clean up the old, non-functional controls
-        sliderArea.dispose();
-        progressRect.dispose();
+    // 7. Clean up the old, non-functional controls (their visuals now replaced by customTrack/customProgress)
+    sliderArea.dispose();
+    progressRect.dispose();
 
         console.log(`✅ Slider reconstructed and replaced [${areaName}].`);
     }
