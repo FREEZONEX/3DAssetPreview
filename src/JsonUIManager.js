@@ -49,9 +49,30 @@ export class JsonUIManager {
         const progressRect = findDescendant(progressName);
         const indicator = findDescendant(indicatorName);
 
+        // Make sure surrounding parts don't permanently block pointer events (camera needs them after drag)
+        try {
+            const parent = sliderArea.parent?.parent;
+            if (parent) {
+                parent.getDescendants()?.forEach(part => {
+                    // We'll fine‑tune actual pointer blocking per element later
+                    part.isPointerBlocker = false;
+                });
+            }
+        } catch {}        
+
         if (!sliderArea || !progressRect || !indicator) {
             console.warn("Could not find all slider parts. Aborting reconstruction.");
             return;
+        }
+
+        // Ensure original JSON indicator stays visually untouched (no debug outline here)
+        try {
+            // Revert any prior debug styling if present
+            indicator.thickness = indicator.thickness ?? 0; // leave as-is
+            // Make sure it does not block pointer events (slider handles them)
+            indicator.isPointerBlocker = false;
+        } catch (e) {
+            console.warn("Indicator baseline styling adjust failed", e);
         }
 
         const originalParent = sliderArea.parent;
@@ -81,8 +102,23 @@ export class JsonUIManager {
         newSlider.width = "100%"; // Fill the new container
         newSlider.height = "100%";
 
+        // Style slider but hide its own visual track so only custom rectangles show.
+        // We'll re-enable a thumb width so we can visualize its hot area separately.
+        newSlider.color = "#00000000"; // transparent track / border
+        newSlider.background = "#00000000";
+        newSlider.borderColor = "#00000000";
+    newSlider.cornerRadius = 10;
+    // Define internal logical thumb size (hit area) — prefer indicator size, else 1.5*trackHeight, min 40px for touch
+    const logicalThumbSizePx = Math.max(40, indicator.widthInPixels || Math.round(trackHeight * 1.5));
+    newSlider.thumbWidth = logicalThumbSizePx + "px";
+    newSlider.thumbHeight = 2*logicalThumbSizePx + "px";
+    newSlider.thumbColor = "#00000000"; // keep logical thumb invisible (we use JSON indicator visually)
+    // Ensure slider itself can capture drag when pressed, then release to allow camera rotate
+    newSlider.isPointerBlocker = true; // only while dragging we'll block
+
     // --- Create custom track visuals to control thickness precisely ---
-    const trackHeight = progressRect.heightInPixels || Math.min(sliderContainer.heightInPixels, 8);
+    //const trackHeight = progressRect.heightInPixels || Math.min(sliderContainer.heightInPixels, 8);
+    const trackHeight = progressRect.heightInPixels * 1.5;
     const customTrack = new GUI.Rectangle("customSliderTrack");
     customTrack.width = "100%";
     customTrack.heightInPixels = trackHeight;
@@ -92,6 +128,7 @@ export class JsonUIManager {
     customTrack.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
     // Rounded pill shape
     customTrack.cornerRadius = Math.round(trackHeight / 2);
+    customTrack.isPointerBlocker=false;
 
     // Static 左端填充圆帽：即使进度为 0 也保持一个黑色半圆端视觉（这里用整圆覆盖左端）
     const leftCap = new GUI.Rectangle("customSliderLeftCap");
@@ -102,6 +139,7 @@ export class JsonUIManager {
     leftCap.cornerRadius = Math.round(trackHeight / 2);
     leftCap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
     leftCap.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+    leftCap.isPointerBlocker = false;
 
     const customProgress = new GUI.Rectangle("customSliderProgress");
     customProgress.widthInPixels = 0; // will expand with value
@@ -111,19 +149,32 @@ export class JsonUIManager {
     customProgress.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
     customProgress.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
     customProgress.cornerRadius = Math.round(trackHeight / 2);
+    customProgress.isPointerBlocker = false;
 
-    // Style slider but hide its own visual track so only custom rectangles show
-    newSlider.color = "#00000000"; // transparent
-    newSlider.background = "#00000000"; // transparent
-    newSlider.borderColor = "#00000000";
-    newSlider.cornerRadius = 0;
-    newSlider.thumbWidth = 0; // Hide the default thumb
+
+
+    // Visualize the hot area of the internal thumb with a separate outline rectangle (not the JSON indicator)
+
 
     // Add custom visuals first, then logical slider on top for pointer events
     sliderContainer.addControl(customTrack);
     sliderContainer.addControl(leftCap); // 放在进度条下层/前层都可；随后 progress 覆盖它
     sliderContainer.addControl(customProgress);
-    sliderContainer.addControl(newSlider);
+        sliderContainer.addControl(newSlider);
+
+        // Helper to map a pointer X position to slider value
+        const pointerToValue = (xClient) => {
+            const ui = this._adt;
+            if (!ui || !ui.getScene() || !ui.getScene().getEngine()) return;            
+            // Use track's absolute position and width
+            const trackWidth = sliderContainer.widthInPixels;
+            const canvasRect = ui.getScene().getEngine().getRenderingCanvasClientRect();
+            const canvasX = xClient - canvasRect.left; // relative to canvas
+            // Convert to percentage along sliderContainer
+            const localLeft = sliderContainer.leftInPixels;
+            const percent = Math.min(1, Math.max(0, (canvasX - localLeft) / trackWidth));
+            newSlider.value = newSlider.minimum + percent * (newSlider.maximum - newSlider.minimum);
+        };
 
         // 4. Add the complete component (slider container) to original parent
         const hostParent = originalParent || this._adt;
@@ -133,13 +184,14 @@ export class JsonUIManager {
         if (indicator.parent) {
             indicator.parent.removeControl(indicator);
         }
-        hostParent.addControl(indicator);
+    hostParent.addControl(indicator);
+  
         indicator.isHitTestVisible = false;
         // We'll position using absolute pixel offsets relative to the same parent.
         indicator.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
         indicator.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
 
-        // Helper to update indicator absolute position
+    // Helper to update indicator absolute position
         const updateIndicatorPosition = () => {
             const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum || 1);
             const trackLeft = sliderContainer.leftInPixels;
@@ -152,6 +204,7 @@ export class JsonUIManager {
             const centerY = trackTop + trackHeight / 2;
             indicator.leftInPixels = Math.round(centerX - indicatorW / 2);
             indicator.topInPixels = Math.round(centerY - indicatorH / 2);
+    
         };
 
         // 6. Connect slider value to application logic and indicator position
@@ -163,6 +216,20 @@ export class JsonUIManager {
             // Update custom progress bar width
             const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum || 1);
             customProgress.widthInPixels = Math.round(percent * sliderContainer.widthInPixels);
+        });
+
+        // Manage pointer lifecycle so camera regains control immediately after release
+        newSlider.onPointerDownObservable.add((coordinates, pointerInfo) => {
+            newSlider.isPointerBlocker = true; // capture during drag
+        });
+        newSlider.onPointerUpObservable.add(() => {
+            newSlider.isPointerBlocker = false; // release so scene can rotate again
+        });
+        newSlider.onPointerMoveObservable.add((coordinates, pointerInfo) => {
+            // Improve drag tolerance: if pointer moves outside thumb horizontally, still update
+            if (pointerInfo?.event) {
+                pointerToValue(pointerInfo.event.clientX);
+            }
         });
         
         // Manually trigger to set the initial indicator position

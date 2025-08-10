@@ -81,7 +81,7 @@ class App {
    */
   async _initialize() {
     // --- Load the UI ---
-    await this._uiManager.loadUIFromJSON("/guiTexture.json");
+    await this._uiManager.loadUIFromJSON("/guiTexture_test.json");
     this._uiManager.fixLayout();
 
     // --- Set the explosion strategy ---
