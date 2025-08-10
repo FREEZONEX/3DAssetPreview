@@ -62,13 +62,13 @@ export class ModelManager {
         this._modelData.modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
         this._modelData.modelSize = boundingInfo.max.subtract(boundingInfo.min);
 
-        // Create a sphere for visualizing the model center
-        const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.05 }, this._scene);
-        centerSphere.position = this._modelData.modelCenter; // Correctly use the new data structure
-        const sphereMaterial = new PBRMaterial("centerSphereMaterial", this._scene);
-        sphereMaterial.albedoColor = new Color3(1, 0, 0); // Red
-        centerSphere.material = sphereMaterial;
-        centerSphere.isPickable = false;
+        // // Create a sphere for visualizing the model center
+        // const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.05 }, this._scene);
+        // centerSphere.position = this._modelData.modelCenter; // Correctly use the new data structure
+        // const sphereMaterial = new PBRMaterial("centerSphereMaterial", this._scene);
+        // sphereMaterial.albedoColor = new Color3(1, 0, 0); // Red
+        // centerSphere.material = sphereMaterial;
+        // centerSphere.isPickable = false;
 
         // Find and store the ground mesh
         this._groundMesh = this._scene.getMeshByName("BackgroundPlane");
