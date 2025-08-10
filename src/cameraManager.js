@@ -67,6 +67,155 @@ export class CameraManager {
         if (this._unifiedControlsEnabled) {
             this._applyUnifiedControlScaling();
         }
+
+        // Disable built-in combination; we will install custom Mode A (distinct pan vs pinch)
+        this.setMultiTouchMode('disabled');
+        this._enableModeAInteraction();
+    }
+
+    /**
+     * Configure built-in ArcRotateCamera multi-touch behavior.
+     * modes:
+     *  - 'default': Babylon default (often pinch zoom + optional pan)
+     *  - 'separate': Two-finger pan only (no pinch zoom)
+     *  - 'pinch': Pinch zoom only (no two-finger pan)
+     *  - 'both': Enable simultaneous pan+zoom (multiTouchPanAndZoom)
+     */
+    setMultiTouchMode(mode) {
+        this._currentMultiTouchMode = mode;
+        const pointers = this.camera.inputs.attached.pointers;
+        if (!pointers) return;
+        switch(mode) {
+            case 'separate':
+                pointers.multiTouchPanAndZoom = false; // disable combined gesture
+                pointers.multiTouchPanning = true;     // allow two-finger panning
+                pointers.multiTouchPanBehavior = 0;    // 0 = PAN
+                break;
+            case 'pinch':
+                pointers.multiTouchPanAndZoom = false;
+                pointers.multiTouchPanning = false;    // ignore pan, allow pinch zoom only
+                break;
+            case 'both':
+                pointers.multiTouchPanAndZoom = true;  // built-in combined
+                // other flags ignored in this mode
+                break;
+            case 'disabled':
+                pointers.multiTouchPanAndZoom = false;
+                pointers.multiTouchPanning = false;
+                break;
+            default: // 'default'
+                pointers.multiTouchPanAndZoom = false;
+                pointers.multiTouchPanning = false; // fallback to pinch zoom only
+        }
+        console.log("📷 Multi-touch mode set:", mode);
+    }
+
+    /**
+     * Mode A: Distinct two-finger pan vs pinch zoom.
+     * - Gesture starts: decide classification once threshold crossed.
+     * - If average movement dominates and distance change small => PAN.
+     * - If distance change exceeds threshold first => ZOOM.
+     */
+    _enableModeAInteraction() {
+        const engine = this.camera.getScene().getEngine();
+        const canvas = engine.getRenderingCanvas();
+        if (!canvas) return;
+        const pointers = this.camera.inputs.attached.pointers;
+        if (pointers) {
+            // Make sure built-ins won't interfere
+            pointers.multiTouchPanAndZoom = false;
+            pointers.multiTouchPanning = false;
+        }
+
+        let active = false;
+        let gestureType = null; // 'pan' | 'zoom'
+        let startDistance = 0;
+        let startMidX = 0;
+        let startMidY = 0;
+        let lastMidX = 0;
+        let lastMidY = 0;
+        let lastDistance = 0;
+
+        const PAN_THRESHOLD = 10;      // px movement of midpoint to consider pan
+        const ZOOM_THRESHOLD = 20;     // px distance delta to consider zoom
+        const PAN_SCALE = 0.001;      // reduced panning speed (was 0.005)
+        const ZOOM_SCALE = 0.001;      // tune zoom speed (radius factor)
+
+        const getDistance = (t1, t2) => {
+            const dx = t1.clientX - t2.clientX;
+            const dy = t1.clientY - t2.clientY;
+            return Math.hypot(dx, dy);
+        };
+        const getMid = (t1, t2) => ({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 });
+
+        const onStart = e => {
+            if (e.touches.length === 2) {
+                active = true;
+                gestureType = null;
+                const [t1, t2] = [e.touches[0], e.touches[1]];
+                startDistance = lastDistance = getDistance(t1, t2);
+                const mid = getMid(t1, t2);
+                startMidX = lastMidX = mid.x;
+                startMidY = lastMidY = mid.y;
+            }
+        };
+        const onMove = e => {
+            if (!active || e.touches.length !== 2) return;
+            const [t1, t2] = [e.touches[0], e.touches[1]];
+            const dist = getDistance(t1, t2);
+            const mid = getMid(t1, t2);
+            const midDx = mid.x - lastMidX;
+            const midDy = mid.y - lastMidY;
+            const totalMidDx = mid.x - startMidX;
+            const totalMidDy = mid.y - startMidY;
+            const distDelta = dist - lastDistance;
+            const totalDistDelta = dist - startDistance;
+
+            if (!gestureType) {
+                if (Math.abs(totalDistDelta) >= ZOOM_THRESHOLD) {
+                    gestureType = 'zoom';
+                } else if (Math.hypot(totalMidDx, totalMidDy) >= PAN_THRESHOLD) {
+                    gestureType = 'pan';
+                } else {
+                    // Not yet classified
+                    lastDistance = dist;
+                    lastMidX = mid.x; lastMidY = mid.y;
+                    return;
+                }
+            }
+
+            if (gestureType === 'pan') {
+                // Convert screen delta to camera target pan (approximate using radius and FOV scaling)
+                const factor = this.camera.radius * PAN_SCALE;
+                // Invert Y to feel natural
+                this.camera.inertialPanningX += -midDx * factor;
+                this.camera.inertialPanningY += midDy * factor;
+            } else if (gestureType === 'zoom') {
+                const zoomFactor = 1 - (distDelta * ZOOM_SCALE);
+                this.camera.radius *= zoomFactor;
+                // Clamp to limits if any
+                if (this.camera.lowerRadiusLimit && this.camera.radius < this.camera.lowerRadiusLimit)
+                    this.camera.radius = this.camera.lowerRadiusLimit;
+                if (this.camera.upperRadiusLimit && this.camera.radius > this.camera.upperRadiusLimit)
+                    this.camera.radius = this.camera.upperRadiusLimit;
+            }
+
+            lastDistance = dist;
+            lastMidX = mid.x; lastMidY = mid.y;
+        };
+        const onEnd = e => {
+            if (e.touches.length < 2) {
+                active = false;
+                gestureType = null;
+            }
+        };
+
+        canvas.addEventListener('touchstart', onStart, { passive: true });
+        canvas.addEventListener('touchmove', onMove, { passive: true });
+        canvas.addEventListener('touchend', onEnd, { passive: true });
+        canvas.addEventListener('touchcancel', onEnd, { passive: true });
+
+        this._modeAHandlers = { onStart, onMove, onEnd, canvas };
     }
 
     /**
