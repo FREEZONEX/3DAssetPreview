@@ -16,6 +16,8 @@ export class JsonUIManager {
     onHomeButtonClicked = new Observable();
     /** @type {Observable<void>} */
     onExpandButtonClicked = new Observable();
+    /** @type {Observable<number>} */
+    onSliderValueChanged = new Observable();
 
     constructor() {
         this._adt = AdvancedDynamicTexture.CreateFullscreenUI("JsonLoadedUI");
@@ -31,18 +33,128 @@ export class JsonUIManager {
     }
 
     /**
+     * Reconstructs a functional Slider from its constituent parts loaded from JSON.
+     * @param {object} sliderParts - The names of the controls that make up the slider.
+     * @param {string} sliderParts.areaName - The name of the slider's background/container.
+     * @param {string} sliderParts.progressName - The name of the control for the filled portion.
+     * @param {string} sliderParts.indicatorName - The name of the draggable thumb control.
+     * @private
+     */
+    _reconstructSlider({ areaName, progressName, indicatorName }) {
+        const findDescendant = (name) => {
+            return this._adt.getDescendants(false, (c) => c.name === name)[0];
+        };
+
+        const sliderArea = findDescendant(areaName);
+        const progressRect = findDescendant(progressName);
+        const indicator = findDescendant(indicatorName);
+
+        if (!sliderArea || !progressRect || !indicator) {
+            console.warn("Could not find all slider parts. Aborting reconstruction.");
+            return;
+        }
+
+        const originalParent = sliderArea.parent;
+
+        // Match the indicator's size to the slider's height to make it a perfect circle
+        const newSize = sliderArea.heightInPixels || indicator.heightInPixels;
+        if (newSize && typeof indicator.cornerRadius !== 'undefined') {
+            indicator.cornerRadius = newSize / 2; // make circular if possible
+        }
+
+        // 1. Create a new root container for our composite slider component
+        const sliderContainer = new GUI.Rectangle("sliderComponentContainer");
+        sliderContainer.widthInPixels = sliderArea.widthInPixels;
+        sliderContainer.heightInPixels = sliderArea.heightInPixels;
+        sliderContainer.leftInPixels = sliderArea.leftInPixels;
+        sliderContainer.topInPixels = sliderArea.topInPixels;
+        sliderContainer.horizontalAlignment = sliderArea.horizontalAlignment;
+        sliderContainer.verticalAlignment = sliderArea.verticalAlignment;
+        sliderContainer.thickness = 0; // Make it invisible
+
+        // 2. Create the new, functional slider
+        const newSlider = new GUI.Slider("reconstructed_slider");
+        newSlider.minimum = 0;
+        newSlider.maximum = 100;
+        newSlider.value = 0;
+        newSlider.step = 1;
+        newSlider.width = "100%"; // Fill the new container
+        newSlider.height = "100%";
+
+        // --- Style it based on the original parts ---
+        newSlider.color = progressRect.background; // Color of the filled bar
+        newSlider.background = sliderArea.background; // Color of the empty bar area
+        newSlider.borderColor = sliderArea.color;
+        newSlider.cornerRadius = sliderArea.cornerRadius;
+        newSlider.thumbWidth = 0; // Hide the default thumb
+
+        // 3. Add the slider to our new container
+        sliderContainer.addControl(newSlider);
+
+        // 4. Prepare and add the custom indicator to the same container
+        indicator.parent.removeControl(indicator); // Remove from old parent
+        sliderContainer.addControl(indicator); // Add to new container
+        indicator.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+        indicator.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER; // Center it vertically
+        indicator.isHitTestVisible = false; // Make it non-interactive
+
+
+        // 5. Add the complete component to the original parent
+        if (originalParent) {
+            originalParent.addControl(sliderContainer);
+        } else {
+            this._adt.addControl(sliderContainer);
+        }
+
+        // 6. Connect slider value to application logic and indicator position
+        newSlider.onValueChangedObservable.add((value) => {
+            // Update the application logic
+            const explosionFactor = value / 50.0; // Example conversion
+            this.onSliderValueChanged.notifyObservers(explosionFactor);
+
+            // Update the custom indicator's position
+            const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum);
+            const containerWidthInPixels = sliderContainer.widthInPixels;
+            const indicatorWidthInPixels = indicator.widthInPixels;
+            
+            // Calculate the new left position for the indicator's center
+            const newLeft = (percent * containerWidthInPixels) - (indicatorWidthInPixels / 2);
+            indicator.left = `${newLeft}px`;
+        });
+        
+        // Manually trigger to set the initial indicator position
+        newSlider.onValueChangedObservable.notifyObservers(newSlider.value);
+
+        // 7. Clean up the old, non-functional controls
+        sliderArea.dispose();
+        progressRect.dispose();
+
+        console.log(`✅ Slider reconstructed and replaced [${areaName}].`);
+    }
+
+
+    /**
      * Manually fix common layout issues by setting an ideal viewport size.
      * This helps scale the UI correctly if it was designed for a specific resolution.
      */
     fixLayout() {
         // The ideal screen size that the UI was designed for.
         // Using both idealWidth and idealHeight preserves the aspect ratio.
-        this._adt.idealWidth = 338; // Set to a 9:16 aspect ratio width
-       this._adt.idealHeight = 460; // Set to a 9:16 aspect ratio height
-       this._adt.renderAtIdealSize = true; // Ensures crisp rendering
+        this._adt.idealWidth = 330; // Set to a 9:16 aspect ratio width
+        this._adt.idealHeight = 480; // Set to a 9:16 aspect ratio height
+        this._adt.renderAtIdealSize = true; // Ensures crisp rendering
 
         console.log("UI layout scaling applied.");
         this._configureAndAnchorControls();
+
+        // Defer the slider reconstruction to the next frame to ensure all controls are ready.
+        this._adt.getScene().onAfterRenderObservable.addOnce(() => {
+            this._reconstructSlider({
+                areaName: "area",
+                progressName: "progress",
+                indicatorName: "indicator"
+            });
+        });
     }
 
     /**
@@ -53,6 +165,12 @@ export class JsonUIManager {
      */
     _configureButtonIcon(buttonName, iconUrl) {
         const buttonContainer = this._adt.getControlByName(buttonName);
+        //hide all GUI under the button container
+        buttonContainer.children.forEach(child => {
+            if (child !== buttonContainer) {
+                child.isVisible = false;
+            }
+        });
         if (buttonContainer) {
             // Remove any percentage-based paddings that can cause drifting on resize
             buttonContainer.paddingLeft = "0px";

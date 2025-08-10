@@ -67,6 +67,10 @@ class App {
       this._engine.switchFullscreen(false);
     });
 
+    this._uiManager.onSliderValueChanged.add((explosionFactor) => {
+        this._modelManager.applyExplosion(explosionFactor);
+    });
+
     window.addEventListener("resize", () => {
       this._engine.resize();
     });
