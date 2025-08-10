@@ -91,35 +91,41 @@ export class JsonUIManager {
         // 3. Add the slider to our new container
         sliderContainer.addControl(newSlider);
 
-        // 4. Prepare and add the custom indicator to the same container
-        indicator.parent.removeControl(indicator); // Remove from old parent
-        sliderContainer.addControl(indicator); // Add to new container
-        indicator.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
-        indicator.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER; // Center it vertically
-        indicator.isHitTestVisible = false; // Make it non-interactive
+        // 4. Add the complete component (slider container) to original parent
+        const hostParent = originalParent || this._adt;
+        hostParent.addControl(sliderContainer);
 
-
-        // 5. Add the complete component to the original parent
-        if (originalParent) {
-            originalParent.addControl(sliderContainer);
-        } else {
-            this._adt.addControl(sliderContainer);
+        // 5. Move indicator to be SIBLING of the slider container (same parent level as requested)
+        if (indicator.parent) {
+            indicator.parent.removeControl(indicator);
         }
+        hostParent.addControl(indicator);
+        indicator.isHitTestVisible = false;
+        // We'll position using absolute pixel offsets relative to the same parent.
+        indicator.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+        indicator.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
+
+        // Helper to update indicator absolute position
+        const updateIndicatorPosition = () => {
+            const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum || 1);
+            const trackLeft = sliderContainer.leftInPixels;
+            const trackTop = sliderContainer.topInPixels;
+            const trackWidth = sliderContainer.widthInPixels;
+            const trackHeight = sliderContainer.heightInPixels;
+            const indicatorW = indicator.widthInPixels;
+            const indicatorH = indicator.heightInPixels;
+            const centerX = trackLeft + percent * trackWidth;
+            const centerY = trackTop + trackHeight / 2;
+            indicator.leftInPixels = Math.round(centerX - indicatorW / 2);
+            indicator.topInPixels = Math.round(centerY - indicatorH / 2);
+        };
 
         // 6. Connect slider value to application logic and indicator position
         newSlider.onValueChangedObservable.add((value) => {
             // Update the application logic
             const explosionFactor = value / 50.0; // Example conversion
             this.onSliderValueChanged.notifyObservers(explosionFactor);
-
-            // Update the custom indicator's position
-            const percent = (newSlider.value - newSlider.minimum) / (newSlider.maximum - newSlider.minimum);
-            const containerWidthInPixels = sliderContainer.widthInPixels;
-            const indicatorWidthInPixels = indicator.widthInPixels;
-            
-            // Calculate the new left position for the indicator's center
-            const newLeft = (percent * containerWidthInPixels) - (indicatorWidthInPixels / 2);
-            indicator.left = `${newLeft}px`;
+            updateIndicatorPosition();
         });
         
         // Manually trigger to set the initial indicator position
