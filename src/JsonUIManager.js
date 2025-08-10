@@ -37,9 +37,9 @@ export class JsonUIManager {
     fixLayout() {
         // The ideal screen size that the UI was designed for.
         // Using both idealWidth and idealHeight preserves the aspect ratio.
-        //this._adt.idealWidth = 720; // Set to a 9:16 aspect ratio width
-       // this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
-       // this._adt.renderAtIdealSize = true; // Ensures crisp rendering
+        this._adt.idealWidth = 338; // Set to a 9:16 aspect ratio width
+       this._adt.idealHeight = 460; // Set to a 9:16 aspect ratio height
+       this._adt.renderAtIdealSize = true; // Ensures crisp rendering
 
         console.log("UI layout scaling applied.");
         this._configureAndAnchorControls();
