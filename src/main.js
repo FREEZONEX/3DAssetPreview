@@ -88,7 +88,14 @@ class App {
     this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
 
     const modelManager = await this._modelManager.load("Test2.glb");
-    this._cameraManager.frameModel(modelManager.getRootMesh());
+    const root = modelManager.getRootMesh();
+    // Defer framing until after first render so all world matrices & bounding info are finalized
+    this._scene.onAfterRenderObservable.addOnce(() => {
+      this._cameraManager.frameModel(root);
+    });
+    // Safety fallback: frame again shortly after in case of late texture/material readiness
+    setTimeout(() => this._cameraManager.frameModel(root), 60);
+    this._cameraManager.resetCamera();
 
     // --- Setup Ambient Occlusion and Ground Material ---
     const robotMeshes = this._modelManager._modelData.meshData.map(data => data.mesh);
