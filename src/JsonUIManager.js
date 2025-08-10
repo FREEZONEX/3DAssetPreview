@@ -93,6 +93,16 @@ export class JsonUIManager {
     // Rounded pill shape
     customTrack.cornerRadius = Math.round(trackHeight / 2);
 
+    // Static 左端填充圆帽：即使进度为 0 也保持一个黑色半圆端视觉（这里用整圆覆盖左端）
+    const leftCap = new GUI.Rectangle("customSliderLeftCap");
+    leftCap.widthInPixels = trackHeight; // 圆形（宽=高）
+    leftCap.heightInPixels = trackHeight;
+    leftCap.thickness = 0;
+    leftCap.background = progressRect.background; // 使用填充色
+    leftCap.cornerRadius = Math.round(trackHeight / 2);
+    leftCap.horizontalAlignment = Control.HORIZONTAL_ALIGNMENT_LEFT;
+    leftCap.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+
     const customProgress = new GUI.Rectangle("customSliderProgress");
     customProgress.widthInPixels = 0; // will expand with value
     customProgress.heightInPixels = trackHeight;
@@ -111,6 +121,7 @@ export class JsonUIManager {
 
     // Add custom visuals first, then logical slider on top for pointer events
     sliderContainer.addControl(customTrack);
+    sliderContainer.addControl(leftCap); // 放在进度条下层/前层都可；随后 progress 覆盖它
     sliderContainer.addControl(customProgress);
     sliderContainer.addControl(newSlider);
 
