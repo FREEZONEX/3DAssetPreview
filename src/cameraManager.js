@@ -246,27 +246,69 @@ export class CameraManager {
      * Adjusts the camera to focus on and frame the loaded model.
      * @param {import("@babylonjs/core").AbstractMesh} rootMesh
      */
+    // frameModel(rootMesh) {
+    //     this._rootMesh = rootMesh;
+    //     // Use FramingBehavior to automatically frame the model
+    //     this.camera.useFramingBehavior = true;
+    //     const framingBehavior = this.camera.getBehaviorByName("Framing");
+    //     if (framingBehavior) {
+    //         const framingTime = 800;
+    //         framingBehavior.framingTime = framingTime;
+    //         framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
+    //         framingBehavior.zoomOnBoundingInfo(this._rootMesh.getHierarchyBoundingVectors().min, this._rootMesh.getHierarchyBoundingVectors().max);
+
+    //         // After the framing animation completes, record the camera's pose
+    //         setTimeout(() => {
+    //             this.recordInitialPose();
+    //         }, framingTime + 100); // A small buffer ensures animation is finished
+    //     }
+        
+    //     // Set the camera target to the model's center for rotation
+    //     this.camera.setTarget(this._rootMesh.getAbsolutePosition());
+    // }
     frameModel(rootMesh) {
         this._rootMesh = rootMesh;
         // Use FramingBehavior to automatically frame the model
+
+        // Get hierarchy bounds once
+        const hv = rootMesh.getHierarchyBoundingVectors();
+        let min = hv.min.clone();
+        let max = hv.max.clone();
+
+        // (Optional) small padding to avoid clipping and bottom hugging
+        const size = max.subtract(min);
+        const pad = size.scale(0.05);
+        min = min.subtract(pad);
+        max = max.add(pad);
+
+        // True geometric center
+        const center = min.add(max).scale(0.5);
+
+        // Enable and configure framing behavior
         this.camera.useFramingBehavior = true;
         const framingBehavior = this.camera.getBehaviorByName("Framing");
         if (framingBehavior) {
-            const framingTime = 800;
-            framingBehavior.framingTime = framingTime;
-            framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
-            framingBehavior.zoomOnBoundingInfo(this._rootMesh.getHierarchyBoundingVectors().min, this._rootMesh.getHierarchyBoundingVectors().max);
 
-            // After the framing animation completes, record the camera's pose
-            setTimeout(() => {
-                this.recordInitialPose();
-            }, framingTime + 100); // A small buffer ensures animation is finished
+            framingBehavior.framingTime = 800; // a bit snappier
+            framingBehavior.elevationReturnTime = -1;
+            framingBehavior.zoomOnBoundingInfo(min, max);
         }
         
-        // Set the camera target to the model's center for rotation
-        this.camera.setTarget(this._rootMesh.getAbsolutePosition());
-    }
+  
 
+        // Target the geometric center (NOT the root pivot which is often at the base)
+        this.camera.setTarget(center);
+
+        // If after first render the radius didn't change, retry once (rare load timing edge)
+        const initialRadius = this.camera.radius;
+        const scene = this.camera.getScene();
+        scene.onAfterRenderObservable.addOnce(() => {
+            if (Math.abs(this.camera.radius - initialRadius) < 1e-3 && framingBehavior) {
+                framingBehavior.zoomOnBoundingInfo(min, max);
+                this.camera.setTarget(center);
+            }
+        });
+    }
     /**
      * Records the camera's current orientation and position as the initial state.
      */
