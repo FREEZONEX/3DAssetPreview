@@ -61,29 +61,38 @@ export class SceneManager {
     //scene.clearColor = "#dfdfdf";
 
     //scene.ambientColor = new Color3(0.2, 0.2, 0.2); // Set a dark ambient color
-    // Add a soft top directional light for contact shadows
-    // Front upper left 45° light: direction (1,-1,1) means light comes FROM (-1,+1,-1) toward origin
-    const dirLight = new DirectionalLight("topDirLight", new Vector3(1, -1, 1).normalize(), scene);
-    dirLight.intensity = 10;
-    // Place the light consistently with its direction (front-left-above). Position affects shadow frustum.
-    dirLight.position = new Vector3(0, 10, -2);
-    dirLight.setDirectionToTarget(Vector3.Zero());
-    dirLight.shadowMinZ = 1;
-    dirLight.shadowMaxZ = 30;
-
-    // Shadow generator (use exponential blur for softness)
-    const shadowGen = new ShadowGenerator(2048, dirLight, true);
-    shadowGen.useExponentialShadowMap = true;
-    shadowGen.transparencyShadow = true;
-    shadowGen.filteringQuality = ShadowGenerator.QUALITY_HIGH;
-    shadowGen.bias = 0.0005; // reduce peter-panning
-    shadowGen.normalBias = 0.02; // reduce acne on flat surfaces
-
-    // Store for later mesh registration
-    scene._contactShadowGenerator = shadowGen;
+    this._createLightAndShadows(scene);
 
     return scene;
   }
+
+    /**
+     * Creates the main directional light and shadow generator for the scene.
+     * @param {import("@babylonjs/core").Scene} scene
+     * @private
+     */
+    _createLightAndShadows(scene) {
+        // Add a soft top directional light for contact shadows
+        // Front upper left 45° light: direction (1,-1,1) means light comes FROM (-1,+1,-1) toward origin
+        const dirLight = new DirectionalLight("topDirLight", new Vector3(1, -1, 1).normalize(), scene);
+        dirLight.intensity = 10;
+        // Place the light consistently with its direction (front-left-above). Position affects shadow frustum.
+        dirLight.position = new Vector3(0, 10, -2);
+        dirLight.setDirectionToTarget(Vector3.Zero());
+        dirLight.shadowMinZ = 1;
+        dirLight.shadowMaxZ = 30;
+
+        // Shadow generator (use exponential blur for softness)
+        const shadowGen = new ShadowGenerator(2048, dirLight, true);
+        shadowGen.useExponentialShadowMap = true;
+        shadowGen.transparencyShadow = true;
+        shadowGen.filteringQuality = ShadowGenerator.QUALITY_HIGH;
+        shadowGen.bias = 0.0005; // reduce peter-panning
+        shadowGen.normalBias = 0.02; // reduce acne on flat surfaces
+
+        // Store for later mesh registration
+        scene._contactShadowGenerator = shadowGen;
+    }
 
     /**
      * Sets up post-processing effects for the scene.
@@ -91,79 +100,13 @@ export class SceneManager {
      * @param {Array} robotMeshes 
      */
     setupPostProcessing(camera, robotMeshes = []) {
-        const ssao = new SSAO2RenderingPipeline(
-            "ssao",
-            this._scene,
-            {
-                ssaoRatio: 0.5,
-                blurRatio: 0.5,
-                ssaoSamples: 32,
-            }
-        );
-        // Tune for stronger contact shadow at ground without over-darkening cavities
-        ssao.radius = 0.3;          // smaller radius tightens contact area
         
-        ssao.expensiveBlur = true;  // high quality blur
-        ssao.fallOff = 0.1;      // gentle falloff so near-contact darkens
-        ssao.area = 0.0075;         // smaller sampling area for crisp base
-        ssao.ssaoRatio = 0.5; // 仅测试
-        
-        ssao.totalStrength = 0.85;
-        //ssao.expensiveBlur = true;
-        this._scene.postProcessRenderPipelineManager.attachCamerasToRenderPipeline("ssao", camera);
+        //for android perforamnce issue, disabled the SSAO
+        //this._setupSSAO(camera, robotMeshes);
 
-        const ground = this._scene.getMeshByName("BackgroundPlane") 
-             || this._scene.getMeshByName("ground");
-
-        // Explicitly include ground + robot meshes so AO is computed against ground plane
-        if (ground) {
-            const include = [ground, ...robotMeshes];
-            ssao.includeMeshes = include;
-        } else if (robotMeshes.length) {
-            ssao.includeMeshes = robotMeshes;
-        }
-
-
-
-        if (ground) {
-          ssao.includeMeshes = [ground, ...robotMeshes];
-        } else {
-          // fallback: let all meshes contribute
-          if (ssao.includeMeshes) delete ssao.includeMeshes;
-        }
-
-        // if (ground) { // (old custom ground material code retained below commented)
-        //     const groundPbrMaterial = new PBRMaterial("groundPbr", this._scene);
-        //     // Lighten ground material base so the robot contrasts better
-        //     groundPbrMaterial.albedoColor = new Color4(0.38, 0.38, 0.38, 1);
-        //     groundPbrMaterial.metallic = 0.2;
-        //     groundPbrMaterial.roughness = 0.8;
-
-        //     const textureResolution = 512;
-        //     const dynamicTexture = new DynamicTexture("dynamic texture", textureResolution, this._scene, true);
-        //     const textureContext = dynamicTexture.getContext();
-
-        //     const centerX = textureResolution / 2;
-        //     const centerY = textureResolution / 2;
-        //     const radius = textureResolution / 2;
-        //     const gradient = textureContext.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
-        //     // Softer gradient: center very light gray, edges mid gray (avoid pure white/black)
-        //     gradient.addColorStop(0, "#303030ff");
-        //     gradient.addColorStop(1, "#000000ff");
-
-        //     textureContext.fillStyle = gradient;
-        //     textureContext.fillRect(0, 0, textureResolution, textureResolution);
-        //     dynamicTexture.update();
-
-        //     groundPbrMaterial.opacityTexture = dynamicTexture;
-        //     groundPbrMaterial.opacityTexture.getAlphaFromRGB = true;
-
-        //     ground.material = groundPbrMaterial;
-
-        //     ssao.includeMeshes = [ground, ...robotMeshes];
-        // } else {
-        //     ssao.includeMeshes = robotMeshes;
-        // }
+        //the virutal ground support light shadow but not SSAO
+        //PBR ground can receive shadows
+        //this._createPBRGround(ground, ssao, robotMeshes);
 
         console.log("✅ Post-processing setup completed");
 
