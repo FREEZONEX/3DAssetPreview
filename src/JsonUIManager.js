@@ -82,8 +82,9 @@ export class JsonUIManager {
         newSlider.height = "100%";
 
         // --- Style it based on the original parts ---
-        newSlider.color = progressRect.background; // Color of the filled bar
-        newSlider.background = sliderArea.background; // Color of the empty bar area
+    // Swap colors: use original empty area as fill, and original progress as background (reversed visual)
+    newSlider.color = sliderArea.background; // filled portion color after drag
+    newSlider.background = progressRect.background; // unfilled track color
         newSlider.borderColor = sliderArea.color;
         newSlider.cornerRadius = sliderArea.cornerRadius;
         newSlider.thumbWidth = 0; // Hide the default thumb
