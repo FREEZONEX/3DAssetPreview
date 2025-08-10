@@ -1,3 +1,4 @@
+import { Animation } from "@babylonjs/core/Animations/animation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavior";
@@ -10,6 +11,14 @@ export class CameraManager {
     camera;
     /** @type {import("@babylonjs/core").AbstractMesh} */
     _rootMesh;
+    /** @type {import("@babylonjs/core").Vector3} */
+    _initialTarget = null;
+    /** @type {number} */
+    _initialAlpha = 0;
+    /** @type {number} */
+    _initialBeta = 0;
+    /** @type {number} */
+    _initialRadius = 0;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -65,9 +74,15 @@ export class CameraManager {
         this.camera.useFramingBehavior = true;
         const framingBehavior = this.camera.getBehaviorByName("Framing");
         if (framingBehavior) {
-            framingBehavior.framingTime = 1000; // Animation time in ms
+            const framingTime = 800;
+            framingBehavior.framingTime = framingTime;
             framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
             framingBehavior.zoomOnBoundingInfo(this._rootMesh.getHierarchyBoundingVectors().min, this._rootMesh.getHierarchyBoundingVectors().max);
+
+            // After the framing animation completes, record the camera's pose
+            setTimeout(() => {
+                this.recordInitialPose();
+            }, framingTime + 100); // A small buffer ensures animation is finished
         }
         
         // Set the camera target to the model's center for rotation
@@ -75,11 +90,55 @@ export class CameraManager {
     }
 
     /**
+     * Records the camera's current orientation and position as the initial state.
+     */
+    recordInitialPose() {
+        this._initialTarget = this.camera.target.clone();
+        this._initialAlpha = this.camera.alpha;
+        this._initialBeta = this.camera.beta;
+        this._initialRadius = this.camera.radius;
+        console.log("📷 CameraManager: Initial camera pose recorded.", {
+            target: this._initialTarget,
+            alpha: this._initialAlpha,
+            beta: this._initialBeta,
+            radius: this._initialRadius
+        });
+    }
+
+    /**
      * Resets the camera to the initial framed position.
      */
     resetCamera() {
-        if (this._rootMesh) {
-            this.frameModel(this._rootMesh);
+        if (!this._initialTarget) {
+            console.warn("Cannot reset camera, initial pose not recorded yet.");
+            if (this._rootMesh) {
+                this.frameModel(this._rootMesh); // Fallback to framing if no pose is saved
+            }
+            return;
         }
+
+        const scene = this.camera.getScene();
+        const frameRate = 30;
+        const animationTime = 0.8; // seconds
+
+        // Create animations for target, alpha, beta, and radius
+        const targetAnim = new Animation("resetTarget", "target", frameRate, Animation.ANIMATIONTYPE_VECTOR3, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        const alphaAnim = new Animation("resetAlpha", "alpha", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        const betaAnim = new Animation("resetBeta", "beta", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        const radiusAnim = new Animation("resetRadius", "radius", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+
+        // Set animation keys
+        const keysTarget = [{ frame: 0, value: this.camera.target }, { frame: frameRate * animationTime, value: this._initialTarget }];
+        const keysAlpha = [{ frame: 0, value: this.camera.alpha }, { frame: frameRate * animationTime, value: this._initialAlpha }];
+        const keysBeta = [{ frame: 0, value: this.camera.beta }, { frame: frameRate * animationTime, value: this._initialBeta }];
+        const keysRadius = [{ frame: 0, value: this.camera.radius }, { frame: frameRate * animationTime, value: this._initialRadius }];
+
+        targetAnim.setKeys(keysTarget);
+        alphaAnim.setKeys(keysAlpha);
+        betaAnim.setKeys(keysBeta);
+        radiusAnim.setKeys(keysRadius);
+
+        // Run the animations
+        scene.beginDirectAnimation(this.camera, [targetAnim, alphaAnim, betaAnim, radiusAnim], 0, frameRate * animationTime, false);
     }
 }

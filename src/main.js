@@ -95,7 +95,7 @@ class App {
     });
     // Safety fallback: frame again shortly after in case of late texture/material readiness
     setTimeout(() => this._cameraManager.frameModel(root), 60);
-    this._cameraManager.resetCamera();
+    //this._cameraManager.resetCamera();
 
     // --- Setup Ambient Occlusion and Ground Material ---
     const robotMeshes = this._modelManager._modelData.meshData.map(data => data.mesh);
