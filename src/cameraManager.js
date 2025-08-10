@@ -19,6 +19,7 @@ export class CameraManager {
     _initialBeta = 0;
     /** @type {number} */
     _initialRadius = 0;
+    _unifiedControlsEnabled = true;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -62,6 +63,34 @@ export class CameraManager {
         this.camera.angularSensibilityY = 1000; // Lower is more sensitive
 
         console.log("📷 CameraManager: Camera configured with improved controls.");
+
+        if (this._unifiedControlsEnabled) {
+            this._applyUnifiedControlScaling();
+        }
+    }
+
+    /**
+     * Apply unified interaction scaling so rotate/pan feel consistent across devices.
+     */
+    _applyUnifiedControlScaling() {
+        const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+        // Base factors: lower values = more sensitive for ArcRotateCamera
+        // Choose a baseline delta based on approximate FOV and desired degrees per typical gesture.
+        const baseAngular = 900; // desktop baseline
+        const basePanning = 700; // desktop baseline
+        if (isTouch) {
+            // Touch tends to produce smaller deltas per frame; reduce sensibility values to increase responsiveness
+            this.camera.angularSensibilityX = baseAngular * 0.5;
+            this.camera.angularSensibilityY = baseAngular * 0.5;
+            this.camera.panningSensibility = basePanning * 0.6;
+        } else {
+            this.camera.angularSensibilityX = baseAngular;
+            this.camera.angularSensibilityY = baseAngular;
+            this.camera.panningSensibility = basePanning;
+        }
+        // Normalize wheel zoom speed (percentage already low); could tweak here if needed
+        // Provide hook for dynamic scaling with viewport size
+        this._lastAppliedMode = isTouch ? 'touch' : 'mouse';
     }
 
     /**
