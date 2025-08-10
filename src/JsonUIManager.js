@@ -40,6 +40,8 @@ export class JsonUIManager {
      * @param {string} sliderParts.indicatorName - The name of the draggable thumb control.
      * @private
      */
+
+    /*
     _reconstructSlider({ areaName, progressName, indicatorName }) {
         const findDescendant = (name) => {
             return this._adt.getDescendants(false, (c) => c.name === name)[0];
@@ -241,7 +243,7 @@ export class JsonUIManager {
 
         console.log(`✅ Slider reconstructed and replaced [${areaName}].`);
     }
-
+*/
 
     /**
      * Manually fix common layout issues by setting an ideal viewport size.
@@ -250,21 +252,85 @@ export class JsonUIManager {
     fixLayout() {
         // The ideal screen size that the UI was designed for.
         // Using both idealWidth and idealHeight preserves the aspect ratio.
-        this._adt.idealWidth = 330; // Set to a 9:16 aspect ratio width
-        this._adt.idealHeight = 480; // Set to a 9:16 aspect ratio height
-        this._adt.renderAtIdealSize = true; // Ensures crisp rendering
+        // this._adt.idealWidth = 330; // Set to a 9:16 aspect ratio width
+        // this._adt.idealHeight = 480; // Set to a 9:16 aspect ratio height
+        // this._adt.renderAtIdealSize = true; // Ensures crisp rendering
 
         console.log("UI layout scaling applied.");
         this._configureAndAnchorControls();
 
-        // Defer the slider reconstruction to the next frame to ensure all controls are ready.
+        // Attach native slider (named 'slider_control' in JSON) next frame so layout is finalized
         this._adt.getScene().onAfterRenderObservable.addOnce(() => {
-            this._reconstructSlider({
-                areaName: "area",
-                progressName: "progress",
-                indicatorName: "indicator"
-            });
+            this._attachNativeSlider();
         });
+    }
+
+    /**
+     * Finds the JSON-defined slider named 'slider_control' and wires its value to explosion logic.
+     * Assumes range 0..100 (common). If different, adapts using min/max for normalization.
+     * Pointer blocking kept minimal so camera controls resume immediately after drag.
+     * @private
+     */
+    _attachNativeSlider() {
+        const slider = this._adt.getControlByName("slider_control");
+        if (!slider) {
+            console.warn("slider_control not found in JSON UI.");
+            return;
+        }
+        // Defensive: ensure it's actually a Slider (has value & onValueChangedObservable)
+        if (typeof slider.value === "undefined" || !slider.onValueChangedObservable) {
+            console.warn("slider_control exists but doesn't look like a Slider.");
+            return;
+        }
+
+        // Minimal hit tuning: enlarge thumb if very small
+        try {
+            if (slider.thumbWidth && parseInt(slider.thumbWidth) < 30) {
+                slider.thumbWidth = 40;
+            }
+        } catch {}
+
+        // Normalize explosion factor: mimic previous mapping (value / 50) giving 0..2 for 0..100
+        const computeExplosion = (val) => {
+            const min = slider.minimum ?? 0;
+            const max = slider.maximum ?? 100;
+            const clamped = Math.min(max, Math.max(min, val));
+            if (max - min === 0) return 0;
+            const percent = (clamped - min) / (max - min); // 0..1
+            return percent * 2.0; // scale to 0..2 like old logic
+        };
+
+        slider.onValueChangedObservable.add(v => {
+            this.onSliderValueChanged.notifyObservers(computeExplosion(v));
+        });
+
+        // Pointer lifecycle: don't permanently block scene events
+        slider.onPointerDownObservable?.add(() => { slider.isPointerBlocker = true; });
+        slider.onPointerUpObservable?.add(() => { slider.isPointerBlocker = false; });
+
+        // Fire initial value
+        slider.onValueChangedObservable.notifyObservers(slider.value);
+        console.log("✅ Native slider_control attached.");
+
+        // After slider exists, enforce pointer blocker policy
+        this._enforcePointerBlockers();
+    }
+
+    /**
+     * Ensures only specific controls block pointer events.
+     * Allowed blockers: slider_control, resetHome_button, expand_button.
+     * Everything else set to isPointerBlocker = false for seamless camera interaction.
+     * @private
+     */
+    _enforcePointerBlockers() {
+        const allow = new Set(["slider_control", "resetHome_button", "expand_button"]);
+        const all = this._adt.getDescendants(false);
+        all.forEach(c => {
+            try {
+                c.isPointerBlocker = allow.has(c.name);
+            } catch {}
+        });
+        console.log("🔒 Pointer blockers enforced (only slider + 2 buttons).");
     }
 
     /**
