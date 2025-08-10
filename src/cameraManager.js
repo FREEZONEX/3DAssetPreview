@@ -287,9 +287,9 @@ export class CameraManager {
         // Enable and configure framing behavior
         this.camera.useFramingBehavior = true;
         const framingBehavior = this.camera.getBehaviorByName("Framing");
+        let framingTime = 800;
         if (framingBehavior) {
-
-            framingBehavior.framingTime = 800; // a bit snappier
+            framingBehavior.framingTime = framingTime; // a bit snappier
             framingBehavior.elevationReturnTime = -1;
             framingBehavior.zoomOnBoundingInfo(min, max);
         }
@@ -308,6 +308,17 @@ export class CameraManager {
                 this.camera.setTarget(center);
             }
         });
+
+        // Automatically record initial pose AFTER framing completes (only first time or if not yet recorded)
+        if (!this._initialTarget) {
+            const bufferMs = 120; // ensure animation finished
+            setTimeout(() => {
+                // If still not recorded (user might have moved camera early, that's fine—capture current)
+                if (!this._initialTarget) {
+                    this.recordInitialPose();
+                }
+            }, (framingBehavior ? framingTime : 0) + bufferMs);
+        }
     }
     /**
      * Records the camera's current orientation and position as the initial state.
@@ -329,36 +340,33 @@ export class CameraManager {
      * Resets the camera to the initial framed position.
      */
     resetCamera() {
+        // If initial pose was never recorded, attempt to record now (current becomes baseline)
         if (!this._initialTarget) {
-            console.warn("Cannot reset camera, initial pose not recorded yet.");
-            if (this._rootMesh) {
-                this.frameModel(this._rootMesh); // Fallback to framing if no pose is saved
-            }
+            console.warn("Initial pose missing; recording current camera as baseline before reset.");
+            this.recordInitialPose();
+            // No meaningful reset if we just recorded; exit.
             return;
         }
 
         const scene = this.camera.getScene();
         const frameRate = 30;
-        const animationTime = 0.8; // seconds
+        const animationTime = 0.6; // quicker reset
 
-        // Create animations for target, alpha, beta, and radius
-        const targetAnim = new Animation("resetTarget", "target", frameRate, Animation.ANIMATIONTYPE_VECTOR3, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        // Only animate alpha/beta/radius for stability; target snap at end to avoid jitter from animating Vector3 ref
         const alphaAnim = new Animation("resetAlpha", "alpha", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
         const betaAnim = new Animation("resetBeta", "beta", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
         const radiusAnim = new Animation("resetRadius", "radius", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
 
-        // Set animation keys
-        const keysTarget = [{ frame: 0, value: this.camera.target }, { frame: frameRate * animationTime, value: this._initialTarget }];
         const keysAlpha = [{ frame: 0, value: this.camera.alpha }, { frame: frameRate * animationTime, value: this._initialAlpha }];
         const keysBeta = [{ frame: 0, value: this.camera.beta }, { frame: frameRate * animationTime, value: this._initialBeta }];
         const keysRadius = [{ frame: 0, value: this.camera.radius }, { frame: frameRate * animationTime, value: this._initialRadius }];
-
-        targetAnim.setKeys(keysTarget);
         alphaAnim.setKeys(keysAlpha);
         betaAnim.setKeys(keysBeta);
         radiusAnim.setKeys(keysRadius);
 
-        // Run the animations
-        scene.beginDirectAnimation(this.camera, [targetAnim, alphaAnim, betaAnim, radiusAnim], 0, frameRate * animationTime, false);
+        const animatable = scene.beginDirectAnimation(this.camera, [alphaAnim, betaAnim, radiusAnim], 0, frameRate * animationTime, false);
+        animatable.onAnimationEndObservable.add(() => {
+            this.camera.setTarget(this._initialTarget.clone());
+        });
     }
 }
