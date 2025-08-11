@@ -1,0 +1,16 @@
+# Exclude local dev artifacts
+node_modules
+npm-debug.log
+Dockerfile
+.dockerignore
+.git
+.gitignore
+.vscode
+*.md
+_config.yml
+
+# Build output (rebuilt in image)
+dist
+
+# Exclude large or private local model assets from image
+public/TestModel/
