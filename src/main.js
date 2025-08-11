@@ -36,7 +36,7 @@ class App {
   /** @type {SceneManager} */
   _sceneManager;
 
-  _constAddress = "https://supos-demo.supos.app:8443/minio/inter/supos/Test_2.glb";
+  _constAddress = "";
 
   constructor() {
     this._canvas = document.getElementById("renderCanvas");
@@ -89,7 +89,10 @@ class App {
     // --- Set the explosion strategy ---
     this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
 
-  const modelManager = await this._modelManager.load(this._constAddress);
+  // Determine model path from query parameter ?modelUrl=...
+  const resolvedModelUrl = this._getModelUrlFromQuery() || this._constAddress;
+  console.log("🔍 Model source resolved:", resolvedModelUrl);
+  const modelManager = await this._modelManager.load(resolvedModelUrl);
     const root = modelManager.getRootMesh();
     // Defer framing until after first render so all world matrices & bounding info are finalized
     this._scene.onAfterRenderObservable.addOnce(() => {
@@ -111,6 +114,26 @@ class App {
   }
   
 }
+
+// Helper outside class or could be inside; keep inside prototype for encapsulation
+App.prototype._getModelUrlFromQuery = function() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('modelUrl');
+    if (!raw) return null;
+    const decoded = decodeURIComponent(raw.trim());
+    if (!decoded) return null;
+    // Basic validation: must look like a glTF/GLB path or at least an http(s) URL
+    if (/^https?:\/\//i.test(decoded)) {
+      return decoded;
+    }
+    // Allow relative paths (will be treated as local host load)
+    return decoded;
+  } catch (e) {
+    console.warn('Model URL query parsing failed', e);
+    return null;
+  }
+};
 
 // --- START THE APP ---
 new App();
