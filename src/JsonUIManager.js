@@ -288,6 +288,9 @@ export class JsonUIManager {
             if (slider.thumbWidth && parseInt(slider.thumbWidth) < 30) {
                 slider.thumbWidth = 40;
             }
+            // Adjust requested height to 75% of its container
+            slider.height = "25%";
+            slider.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
         } catch {}
 
         // Normalize explosion factor: mimic previous mapping (value / 50) giving 0..2 for 0..100
