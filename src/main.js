@@ -36,6 +36,8 @@ class App {
   /** @type {SceneManager} */
   _sceneManager;
 
+  _constAddress = "https://supos-demo.supos.app:8443/minio/inter/supos/Test_2.glb";
+
   constructor() {
     this._canvas = document.getElementById("renderCanvas");
     if (!this._canvas) {
@@ -87,7 +89,7 @@ class App {
     // --- Set the explosion strategy ---
     this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
 
-    const modelManager = await this._modelManager.load("Test2.glb");
+  const modelManager = await this._modelManager.load(this._constAddress);
     const root = modelManager.getRootMesh();
     // Defer framing until after first render so all world matrices & bounding info are finalized
     this._scene.onAfterRenderObservable.addOnce(() => {

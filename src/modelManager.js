@@ -55,22 +55,58 @@ export class ModelManager {
      * @returns {Promise<ModelManager>} The instance of the model manager.
      */
     async load(modelPath) {
-        const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, this._scene);
+        return /^https?:\/\//i.test(modelPath)
+            ? this.loadFromUrl(modelPath)
+            : this.loadFromLocalHost(modelPath);
+    }
 
+    /**
+     * Loads a model from the local host public root ("/" rootUrl).
+     * @param {string} modelPath
+     * @returns {Promise<ModelManager>}
+     */
+    async loadFromLocalHost(modelPath) {
+        const result = await SceneLoader.ImportMeshAsync(null, "/", modelPath, this._scene);
+        this._postProcessImported(result, `Local model loaded: ${modelPath}`);
+        return this;
+    }
+
+    /**
+     * Loads a model from a full remote URL (http/https). Example:
+     *   await modelManager.loadFromUrl("https://example.com/assets/robot.glb");
+     * Handles extraction of rootUrl and file name for Babylon's loader.
+     * @param {string} url
+     * @returns {Promise<ModelManager>}
+     */
+    async loadFromUrl(url) {
+        if (!/^https?:\/\//i.test(url)) {
+            console.warn("loadFromUrl called with non-URL; falling back to load().");
+            return this.load(url);
+        }
+        // Split into rootUrl + file name (keeping query string on file if present)
+        const lastSlash = url.lastIndexOf("/");
+        if (lastSlash === -1 || lastSlash === url.length - 1) {
+            throw new Error("Invalid model URL: " + url);
+        }
+        const rootUrl = url.substring(0, lastSlash + 1); // include trailing slash
+        const fileName = url.substring(lastSlash + 1); // may contain ?query
+        const result = await SceneLoader.ImportMeshAsync(null, rootUrl, fileName, this._scene);
+        this._postProcessImported(result, `Remote model loaded from ${url}`);
+        return this;
+    }
+
+    /**
+     * Shared post-import processing for both local and remote loads.
+     * @param {import("@babylonjs/core/Loading/sceneLoader").IImportedMeshAsyncResult} result
+     * @param {string} logMsg
+     * @private
+     */
+    _postProcessImported(result, logMsg) {
         this._rootMesh = result.meshes[0];
         const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
         this._modelData.modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
         this._modelData.modelSize = boundingInfo.max.subtract(boundingInfo.min);
 
-        // // Create a sphere for visualizing the model center
-        // const centerSphere = MeshBuilder.CreateSphere("centerSphere", { diameter: 0.05 }, this._scene);
-        // centerSphere.position = this._modelData.modelCenter; // Correctly use the new data structure
-        // const sphereMaterial = new PBRMaterial("centerSphereMaterial", this._scene);
-        // sphereMaterial.albedoColor = new Color3(1, 0, 0); // Red
-        // centerSphere.material = sphereMaterial;
-        // centerSphere.isPickable = false;
-
-        // Find and store the ground mesh
         this._groundMesh = this._scene.getMeshByName("BackgroundPlane");
         if (this._groundMesh) {
             this._groundInitialPosition = this._groundMesh.position.clone();
@@ -83,38 +119,23 @@ export class ModelManager {
                     const pbrMaterial = mesh.material;
                     pbrMaterial.metallic = 0.9;
                     pbrMaterial.roughness = 0.2;
-                    //pbrMaterial.albedoColor = new Color3(1, 1, 1); // Red diffuse
                     pbrMaterial.emissiveIntensity /= 2;
-                    
-                    //pbrMaterial.subSurface.isRefractionEnabled = true;
-                    //pbrMaterial.subSurface.refractionIntensity = 0.8;
-                   // pbrMaterial.subSurface.tintColor = new Color3(0.5, 0.5, 0.5); // Gray tint
-                    
                     pbrMaterial.clearCoat.isEnabled = true;
                     pbrMaterial.clearCoat.intensity = 0.8;
                 }
-
                 const meshBoundingInfo = mesh.getBoundingInfo();
                 if (meshBoundingInfo) {
                     const meshWorldMatrix = mesh.getWorldMatrix();
                     const localCenter = meshBoundingInfo.boundingSphere.center;
                     const meshWorldCenter = Vector3.TransformCoordinates(localCenter, meshWorldMatrix);
                     const direction = meshWorldCenter.subtract(this._modelData.modelCenter).normalize();
-                    
                     const initialAbsolutePosition = mesh.getAbsolutePosition().clone();
-                    
-                    this._modelData.meshData.push({
-                        mesh: mesh,
-                        initialAbsolutePosition: initialAbsolutePosition,
-                        direction: direction
-                    });
+                    this._modelData.meshData.push({ mesh, initialAbsolutePosition, direction });
                 }
             }
         });
 
-        console.log(`✅\ ModelManager: Applied PBR properties and processed ${this._modelData.meshData.length} meshes.`);
-        
-        return this;
+        console.log(`✅ ModelManager: ${logMsg}; processed ${this._modelData.meshData.length} meshes.`);
     }
 
     /**
