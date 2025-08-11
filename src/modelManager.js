@@ -74,6 +74,9 @@ export class ModelManager {
     /**
      * Loads a model from a full remote URL (http/https). Example:
      *   await modelManager.loadFromUrl("https://example.com/assets/robot.glb");
+     * the model will be added into the parameters
+     * http://localhost:5173/?modelUrl=https://supos-demo.supos.app:8443/minio/inter/supos/Test_3.glb
+     * 
      * Handles extraction of rootUrl and file name for Babylon's loader.
      * @param {string} url
      * @returns {Promise<ModelManager>}
