@@ -9,6 +9,7 @@ import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipe
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
+import { assetPath } from "./assetPath.js";
 
 // Side-effect imports to register necessary components
 import "@babylonjs/loaders";
@@ -83,7 +84,7 @@ class App {
    */
   async _initialize() {
     // --- Load the UI ---
-  await this._uiManager.loadUIFromJSON("/guiTexture_test.json");
+  await this._uiManager.loadUIFromJSON(assetPath("guiTexture_test.json"));
     this._uiManager.fixLayout();
 
     // --- Set the explosion strategy ---
@@ -138,7 +139,7 @@ App.prototype._getModelUrlFromQuery = function() {
       return decoded;
     }
     // Allow relative paths (will be treated as local host load)
-    return decoded;
+    return assetPath(decoded);
   } catch (e) {
     console.warn('Model URL query parsing failed', e);
     return null;

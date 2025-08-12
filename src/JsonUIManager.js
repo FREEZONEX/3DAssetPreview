@@ -5,6 +5,7 @@ import * as GUI from "@babylonjs/gui";
 import { Image } from "@babylonjs/gui/2D/controls/image";
 import { Rectangle } from "@babylonjs/gui/2D/controls/rectangle";
 import { Observable } from "@babylonjs/core/Misc/observable";
+import { assetPath } from "./assetPath.js";
 
 /**
  * Manages the UI loaded from a JSON definition.
@@ -405,8 +406,8 @@ export class JsonUIManager {
      */
     _configureAndAnchorControls() {
         // --- Configure Button Icons ---
-    this._configureButtonIcon("resetHome_button", "/rotate-ccw.svg");
-    this._configureButtonIcon("expand_button", "/expand_ccw.svg");
+    this._configureButtonIcon("resetHome_button", assetPath("rotate-ccw.svg"));
+    this._configureButtonIcon("expand_button", assetPath("expand_ccw.svg"));
 
         // --- Add Button Listeners ---
         const homeButton = this._adt.getControlByName("resetHome_button");
