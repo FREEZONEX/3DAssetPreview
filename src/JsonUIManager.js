@@ -405,8 +405,8 @@ export class JsonUIManager {
      */
     _configureAndAnchorControls() {
         // --- Configure Button Icons ---
-        this._configureButtonIcon("resetHome_button", "/rotate-ccw.svg");
-        this._configureButtonIcon("expand_button", "/expand_ccw.svg");
+    this._configureButtonIcon("resetHome_button", "/rotate-ccw.svg");
+    this._configureButtonIcon("expand_button", "/expand_ccw.svg");
 
         // --- Add Button Listeners ---
         const homeButton = this._adt.getControlByName("resetHome_button");

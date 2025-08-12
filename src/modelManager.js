@@ -150,6 +150,10 @@ export class ModelManager {
             console.warn("No explosion strategy has been set.");
             return;
         }
+        if (!this._rootMesh || !this._modelData.meshData.length) {
+            // Nothing loaded yet; silently ignore to allow rest of app to function.
+            return;
+        }
 
         // Delegate the explosion logic to the current strategy
         this._explosionStrategy.apply(this._modelData, explosionFactor);

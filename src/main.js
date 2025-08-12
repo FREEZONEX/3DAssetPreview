@@ -83,7 +83,7 @@ class App {
    */
   async _initialize() {
     // --- Load the UI ---
-    await this._uiManager.loadUIFromJSON("/guiTexture_test.json");
+  await this._uiManager.loadUIFromJSON("/guiTexture_test.json");
     this._uiManager.fixLayout();
 
     // --- Set the explosion strategy ---
@@ -91,15 +91,25 @@ class App {
 
   // Determine model path from query parameter ?modelUrl=...
   const resolvedModelUrl = this._getModelUrlFromQuery() || this._constAddress;
-  console.log("🔍 Model source resolved:", resolvedModelUrl);
-  const modelManager = await this._modelManager.load(resolvedModelUrl);
-    const root = modelManager.getRootMesh();
-    // Defer framing until after first render so all world matrices & bounding info are finalized
-    this._scene.onAfterRenderObservable.addOnce(() => {
-      this._cameraManager.frameModel(root);
-    });
-    // Safety fallback: frame again shortly after in case of late texture/material readiness
-    setTimeout(() => this._cameraManager.frameModel(root), 60);
+  if (resolvedModelUrl) {
+    console.log("🔍 Model source resolved:", resolvedModelUrl);
+    try {
+      const modelManager = await this._modelManager.load(resolvedModelUrl);
+      const root = modelManager.getRootMesh();
+      if (root) {
+        // Defer framing until after first render so all world matrices & bounding info are finalized
+        this._scene.onAfterRenderObservable.addOnce(() => {
+          this._cameraManager.frameModel(root);
+        });
+        // Safety fallback: frame again shortly after in case of late texture/material readiness
+        setTimeout(() => this._cameraManager.frameModel(root), 60);
+      }
+    } catch (err) {
+      console.warn("⚠️ Model load failed; continuing without model:", err);
+    }
+  } else {
+    console.log("ℹ️ No model URL provided; starting scene without a model.");
+  }
     //this._cameraManager.resetCamera();
 
     // --- Setup Ambient Occlusion and Ground Material ---

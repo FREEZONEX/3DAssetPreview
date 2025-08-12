@@ -32,39 +32,35 @@ export class SceneManager {
      * Creates and configures the main scene.
      * @returns {import("@babylonjs/core").Scene}
      */
-  
     createScene() {
-    const scene = new Scene(this._engine);
-    // Enable pre-pass so SSAO2 gets high quality normals/depth for flat ground contact
-    scene.enablePrePass = true;
-    this._scene = scene; // Store scene reference for use in other methods
+        const scene = new Scene(this._engine);
+        // Enable pre-pass so SSAO2 gets high quality normals/depth for flat ground contact
+        scene.enablePrePass = true;
+        this._scene = scene; // Store scene reference for use in other methods
 
-    // Load the .env environment texture
-    const envTexture = CubeTexture.CreateFromPrefilteredData("/environment.env", scene);
+        // Load the .env environment texture
+        const envTexture = CubeTexture.CreateFromPrefilteredData("/environment.env", scene);
 
- 
-    //scene.createDefaultSkybox(envTexture, true, 1000, 0.0,true);
-        scene.createDefaultEnvironment(
-            {
-                createGround: true,
-                groundSize: 5,
-                skyboxSize: 1000,
-                environmentTexture: envTexture,
-                // Lighten both skybox and ground while remaining neutral gray.
-                // Skybox slightly darker than ground to preserve subtle horizon contrast.
-               skyboxColor: new Color3(0.85, 0.85, 0.85),   // 深蓝天空
-                 groundColor: new Color3(1, 1, 1)   // 略浅/中性
-            }
-        );
-    //scene.environmentTexture = envTexture;
-    // Clear color sits between skybox top and ground value for smooth fade
-    //scene.clearColor = "#dfdfdf";
+        //scene.createDefaultSkybox(envTexture, true, 1000, 0.0,true);
+        scene.createDefaultEnvironment({
+            createGround: true,
+            groundSize: 5,
+            skyboxSize: 1000,
+            environmentTexture: envTexture,
+            // Skybox slightly darker than ground to preserve subtle horizon contrast.
+            skyboxColor: new Color3(0.85, 0.85, 0.85), // 深蓝天空
+            groundColor: new Color3(1, 1, 1) // 略浅/中性
+        });
 
-    //scene.ambientColor = new Color3(0.2, 0.2, 0.2); // Set a dark ambient color
-    this._createLightAndShadows(scene);
+        //scene.environmentTexture = envTexture;
+        // Clear color sits between skybox top and ground value for smooth fade
+        //scene.clearColor = "#dfdfdf";
 
-    return scene;
-  }
+        //scene.ambientColor = new Color3(0.2, 0.2, 0.2); // Set a dark ambient color
+        this._createLightAndShadows(scene);
+
+        return scene;
+    }
 
     /**
      * Creates the main directional light and shadow generator for the scene.
@@ -100,7 +96,6 @@ export class SceneManager {
      * @param {Array} robotMeshes 
      */
     setupPostProcessing(camera, robotMeshes = []) {
-        
         //for android perforamnce issue, disabled the SSAO
         //this._setupSSAO(camera, robotMeshes);
 
@@ -119,3 +114,4 @@ export class SceneManager {
         }
     }
 }
+
