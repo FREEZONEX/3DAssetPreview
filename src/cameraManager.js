@@ -20,6 +20,9 @@ export class CameraManager {
     /** @type {number} */
     _initialRadius = 0;
     _unifiedControlsEnabled = true;
+    // Runtime flags
+    _inputsDisabled = false; // suppress custom gesture handlers during programmatic animations
+    _activeResetAnim = null; // track current reset animation
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -154,6 +157,7 @@ export class CameraManager {
         const getMid = (t1, t2) => ({ x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 });
 
         const onStart = e => {
+            if (this._inputsDisabled) return; // ignore while programmatic animation runs
             if (e.touches.length === 2) {
                 active = true;
                 gestureType = null;
@@ -165,6 +169,7 @@ export class CameraManager {
             }
         };
         const onMove = e => {
+            if (this._inputsDisabled) return; // ignore while programmatic animation runs
             if (!active || e.touches.length !== 2) return;
             const [t1, t2] = [e.touches[0], e.touches[1]];
             const dist = getDistance(t1, t2);
@@ -208,7 +213,7 @@ export class CameraManager {
             lastDistance = dist;
             lastMidX = mid.x; lastMidY = mid.y;
         };
-        const onEnd = e => {
+    const onEnd = e => {
             if (e.touches.length < 2) {
                 active = false;
                 gestureType = null;
@@ -361,17 +366,55 @@ export class CameraManager {
         const alphaAnim = new Animation("resetAlpha", "alpha", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
         const betaAnim = new Animation("resetBeta", "beta", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
         const radiusAnim = new Animation("resetRadius", "radius", frameRate, Animation.ANIMATIONTYPE_FLOAT, Animation.ANIMATIONLOOPMODE_CONSTANT);
+        const targetAnim = new Animation("resetTarget", "target", frameRate, Animation.ANIMATIONTYPE_VECTOR3, Animation.ANIMATIONLOOPMODE_CONSTANT);
 
         const keysAlpha = [{ frame: 0, value: this.camera.alpha }, { frame: frameRate * animationTime, value: this._initialAlpha }];
         const keysBeta = [{ frame: 0, value: this.camera.beta }, { frame: frameRate * animationTime, value: this._initialBeta }];
         const keysRadius = [{ frame: 0, value: this.camera.radius }, { frame: frameRate * animationTime, value: this._initialRadius }];
+        const keysTarget = [
+            { frame: 0, value: this.camera.target.clone() },
+            { frame: frameRate * animationTime, value: this._initialTarget.clone() }
+        ];
         alphaAnim.setKeys(keysAlpha);
         betaAnim.setKeys(keysBeta);
         radiusAnim.setKeys(keysRadius);
+        targetAnim.setKeys(keysTarget);
 
-        const animatable = scene.beginDirectAnimation(this.camera, [alphaAnim, betaAnim, radiusAnim], 0, frameRate * animationTime, false);
+        // Prevent user input from fighting the animation
+        this._inputsDisabled = true;
+        // Clear inertial offsets so we don't accumulate motion during reset
+        this.camera.inertialAlphaOffset = 0;
+        this.camera.inertialBetaOffset = 0;
+        this.camera.inertialRadiusOffset = 0;
+        this.camera.inertialPanningX = 0;
+        this.camera.inertialPanningY = 0;
+
+        // Temporarily detach controls to avoid interactions during animation
+        const canvas = this.camera.getScene().getEngine().getRenderingCanvas();
+        if (canvas) {
+            this.camera.detachControl(canvas);
+        }
+
+        // Temporarily disable framing behavior if present to avoid conflicts
+        const framingBehavior = this.camera.getBehaviorByName("Framing");
+        const wasFramingEnabled = !!(framingBehavior && framingBehavior.enabled !== false);
+        if (framingBehavior) framingBehavior.enabled = false;
+
+        // Stop any previous reset animation
+        if (this._activeResetAnim && this._activeResetAnim.stop) {
+            this._activeResetAnim.stop();
+        }
+
+        const animatable = scene.beginDirectAnimation(this.camera, [alphaAnim, betaAnim, radiusAnim, targetAnim], 0, frameRate * animationTime, false);
+        this._activeResetAnim = animatable;
+
+        // 在动画结束的回调中
         animatable.onAnimationEndObservable.add(() => {
-            this.camera.setTarget(this._initialTarget.clone());
+            // Re-enable inputs and behaviors
+            this._inputsDisabled = false;
+            if (framingBehavior) framingBehavior.enabled = wasFramingEnabled;
+            if (canvas) this.camera.attachControl(canvas, true);
+            this._activeResetAnim = null;
         });
     }
 }
