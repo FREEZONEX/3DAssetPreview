@@ -147,7 +147,7 @@ export class CameraManager {
          const pointersInput = this.camera.inputs.attached.pointers;
 
 
-                pointersInput.pinchDeltaPercentage = 0.0005;
+                pointersInput.pinchDeltaPercentage = 0.001;
 
         const getDistance = (t1, t2) => {
             const dx = t1.clientX - t2.clientX;
@@ -200,15 +200,16 @@ export class CameraManager {
                 // Invert Y to feel natural
                 this.camera.inertialPanningX += -midDx * factor;
                 this.camera.inertialPanningY += midDy * factor;
-            } else if (gestureType === 'zoom') {
-                const zoomFactor = 1 - (distDelta * ZOOM_SCALE);
-                this.camera.radius *= zoomFactor;
-                // Clamp to limits if any
-                if (this.camera.lowerRadiusLimit && this.camera.radius < this.camera.lowerRadiusLimit)
-                    this.camera.radius = this.camera.lowerRadiusLimit;
-                if (this.camera.upperRadiusLimit && this.camera.radius > this.camera.upperRadiusLimit)
-                    this.camera.radius = this.camera.upperRadiusLimit;
-            }
+            } 
+            // else if (gestureType === 'zoom') {
+            //     const zoomFactor = 1 - (distDelta * ZOOM_SCALE);
+            //     this.camera.radius *= zoomFactor;
+            //     // Clamp to limits if any
+            //     if (this.camera.lowerRadiusLimit && this.camera.radius < this.camera.lowerRadiusLimit)
+            //         this.camera.radius = this.camera.lowerRadiusLimit;
+            //     if (this.camera.upperRadiusLimit && this.camera.radius > this.camera.upperRadiusLimit)
+            //         this.camera.radius = this.camera.upperRadiusLimit;
+            // }
 
             lastDistance = dist;
             lastMidX = mid.x; lastMidY = mid.y;
