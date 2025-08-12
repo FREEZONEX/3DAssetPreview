@@ -141,6 +141,11 @@ export class CameraManager {
         const PAN_SCALE = 0.001;      // reduced panning speed (was 0.005)
         const ZOOM_SCALE = 0.001;      // tune zoom speed (radius factor)
 
+         const pointersInput = this.camera.inputs.attached.pointers;
+
+
+                pointersInput.pinchDeltaPercentage = 0.0005;
+
         const getDistance = (t1, t2) => {
             const dx = t1.clientX - t2.clientX;
             const dy = t1.clientY - t2.clientY;
