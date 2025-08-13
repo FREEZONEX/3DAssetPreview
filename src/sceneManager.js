@@ -11,7 +11,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
 import "@babylonjs/core/Materials/Textures/Loaders/envTextureLoader";
-import { assetPath } from "./assetPath.js";
+import { assetPathV } from "./assetPath.js";
 
 /**
  * Manages the creation and configuration of the main Babylon.js scene.
@@ -40,7 +40,7 @@ export class SceneManager {
         this._scene = scene; // Store scene reference for use in other methods
 
         // Load the .env environment texture
-        const envTexture = CubeTexture.CreateFromPrefilteredData(assetPath("environment.env"), scene);
+        const envTexture = CubeTexture.CreateFromPrefilteredData(assetPathV("environment.env"), scene);
 
         //scene.createDefaultSkybox(envTexture, true, 1000, 0.0,true);
         scene.createDefaultEnvironment({

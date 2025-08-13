@@ -4,12 +4,12 @@ import { ModelManager } from "./modelManager.js";
 import { JsonUIManager } from "./JsonUIManager.js";
 import { CameraManager } from "./cameraManager.js";
 import { CenterExplosionStrategy } from "./strategies/CenterExplosionStrategy.js";
-import {SpaceFillingStrategy} from "./strategies/SpaceFillingStrategy.js";
+import { SpaceFillingStrategy } from "./strategies/SpaceFillingStrategy.js";
 import { SSAO2RenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/ssao2RenderingPipeline";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
-import { assetPath } from "./assetPath.js";
+import { assetPath, assetPathV } from "./assetPath.js";
 
 // Side-effect imports to register necessary components
 import "@babylonjs/loaders";
@@ -46,7 +46,7 @@ class App {
     }
 
     this._engine = new Engine(this._canvas, true);
-    
+
     // Create managers
     this._sceneManager = new SceneManager(this._engine); // Store reference
     this._scene = this._sceneManager.createScene();
@@ -71,7 +71,7 @@ class App {
     });
 
     this._uiManager.onSliderValueChanged.add((explosionFactor) => {
-        this._modelManager.applyExplosion(explosionFactor);
+      this._modelManager.applyExplosion(explosionFactor);
     });
 
     window.addEventListener("resize", () => {
@@ -89,33 +89,33 @@ class App {
    */
   async _initialize() {
     // --- Load the UI ---
-  await this._uiManager.loadUIFromJSON(assetPath("guiTexture_test.json"));
+    await this._uiManager.loadUIFromJSON(assetPathV("guiTexture_test.json"));
     this._uiManager.fixLayout();
 
     // --- Set the explosion strategy ---
     this._modelManager.setExplosionStrategy(new SpaceFillingStrategy());
 
-  // Determine model path from query parameter ?modelUrl=...
-  const resolvedModelUrl = this._getModelUrlFromQuery() || this._constAddress;
-  if (resolvedModelUrl) {
-    console.log("🔍 Model source resolved:", resolvedModelUrl);
-    try {
-      const modelManager = await this._modelManager.load(resolvedModelUrl);
-      const root = modelManager.getRootMesh();
-      if (root) {
-        // Defer framing until after first render so all world matrices & bounding info are finalized
-        this._scene.onAfterRenderObservable.addOnce(() => {
-          this._cameraManager.frameModel(root);
-        });
-        // Safety fallback: frame again shortly after in case of late texture/material readiness
-        setTimeout(() => this._cameraManager.frameModel(root), 60);
+    // Determine model path from query parameter ?modelUrl=...
+    const resolvedModelUrl = this._getModelUrlFromQuery() || this._constAddress;
+    if (resolvedModelUrl) {
+      console.log("🔍 Model source resolved:", resolvedModelUrl);
+      try {
+        const modelManager = await this._modelManager.load(resolvedModelUrl);
+        const root = modelManager.getRootMesh();
+        if (root) {
+          // Defer framing until after first render so all world matrices & bounding info are finalized
+          this._scene.onAfterRenderObservable.addOnce(() => {
+            this._cameraManager.frameModel(root);
+          });
+          // Safety fallback: frame again shortly after in case of late texture/material readiness
+          setTimeout(() => this._cameraManager.frameModel(root), 60);
+        }
+      } catch (err) {
+        console.warn("⚠️ Model load failed; continuing without model:", err);
       }
-    } catch (err) {
-      console.warn("⚠️ Model load failed; continuing without model:", err);
+    } else {
+      console.log("ℹ️ No model URL provided; starting scene without a model.");
     }
-  } else {
-    console.log("ℹ️ No model URL provided; starting scene without a model.");
-  }
     //this._cameraManager.resetCamera();
 
     // --- Setup Ambient Occlusion and Ground Material ---
@@ -123,16 +123,16 @@ class App {
     this._sceneManager.setupPostProcessing(this._cameraManager.camera, robotMeshes);
 
     console.log("✅ Application initialized.");
-    
+
     this._engine.runRenderLoop(() => {
       this._scene.render();
     });
   }
-  
+
 }
 
 // Helper outside class or could be inside; keep inside prototype for encapsulation
-App.prototype._getModelUrlFromQuery = function() {
+App.prototype._getModelUrlFromQuery = function () {
   try {
     const params = new URLSearchParams(window.location.search);
     const raw = params.get('modelUrl');
@@ -144,7 +144,7 @@ App.prototype._getModelUrlFromQuery = function() {
       return decoded;
     }
     // Allow relative paths (will be treated as local host load)
-    return assetPath(decoded);
+    return assetPathV(decoded);
   } catch (e) {
     console.warn('Model URL query parsing failed', e);
     return null;
