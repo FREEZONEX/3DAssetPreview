@@ -77,6 +77,11 @@ class App {
     window.addEventListener("resize", () => {
       this._engine.resize();
     });
+    // On mobile, visualViewport changes when address bar hides/shows; keep engine size in sync
+    if (window.visualViewport) {
+      visualViewport.addEventListener('resize', () => this._engine.resize(), { passive: true });
+    }
+    window.addEventListener('orientationchange', () => this._engine.resize(), { passive: true });
   }
 
   /**
