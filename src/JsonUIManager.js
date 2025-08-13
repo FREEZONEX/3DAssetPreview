@@ -253,18 +253,18 @@ export class JsonUIManager {
     fixLayout() {
         // The ideal screen size that the UI was designed for.
         // Using both idealWidth and idealHeight preserves the aspect ratio.
-        
+
         console.log("UI layout scaling applied.");
         this._configureAndAnchorControls();
-        
+
         // Attach native slider (named 'slider_control' in JSON) next frame so layout is finalized
         this._adt.getScene().onAfterRenderObservable.addOnce(() => {
             this._attachNativeSlider();
         });
 
         //this._adt.idealWidth = 720; // Set to a 9:16 aspect ratio width
-         this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
-         this._adt.renderAtIdealSize = true; // Ensures crisp rendering
+        this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
+        this._adt.renderAtIdealSize = true; // Ensures crisp rendering
     }
     /**
      * Finds the JSON-defined slider named 'slider_control' and wires its value to explosion logic.
@@ -333,7 +333,7 @@ export class JsonUIManager {
         all.forEach(c => {
             try {
                 c.isPointerBlocker = allow.has(c.name);
-            } catch {}
+            } catch { }
         });
         console.log("🔒 Pointer blockers enforced (only slider + 2 buttons).");
     }
@@ -358,7 +358,7 @@ export class JsonUIManager {
             buttonContainer.paddingRight = "0px";
             buttonContainer.paddingTop = "0px";
             buttonContainer.paddingBottom = "0px";
-            
+
             // Remove previously added wrapper/icon if they exist to avoid duplicates
             const prevWrapper = buttonContainer.getChildByName?.(buttonName + "_wrapper");
             if (prevWrapper) {
@@ -407,8 +407,8 @@ export class JsonUIManager {
      */
     _configureAndAnchorControls() {
         // --- Configure Button Icons ---
-    this._configureButtonIcon("resetHome_button", assetPath("rotate-ccw.svg"));
-    this._configureButtonIcon("expand_button", assetPath("expand_ccw.svg"));
+        this._configureButtonIcon("resetHome_button", assetPath("rotate-ccw.svg"));
+        this._configureButtonIcon("expand_button", assetPath("expand_ccw.svg"));
 
         // --- Add Button Listeners ---
         const homeButton = this._adt.getControlByName("resetHome_button");

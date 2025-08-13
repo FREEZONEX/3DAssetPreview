@@ -90,7 +90,7 @@ export class CameraManager {
         this._currentMultiTouchMode = mode;
         const pointers = this.camera.inputs.attached.pointers;
         if (!pointers) return;
-        switch(mode) {
+        switch (mode) {
             case 'separate':
                 pointers.multiTouchPanAndZoom = false; // disable combined gesture
                 pointers.multiTouchPanning = true;     // allow two-finger panning
@@ -146,10 +146,9 @@ export class CameraManager {
         const PAN_SCALE = 0.001;      // reduced panning speed (was 0.005)
         const ZOOM_SCALE = 0.001;      // tune zoom speed (radius factor)
 
-         const pointersInput = this.camera.inputs.attached.pointers;
+        const pointersInput = this.camera.inputs.attached.pointers;
 
-
-                pointersInput.pinchDeltaPercentage = 0.001;
+        pointersInput.pinchDeltaPercentage = 0.0025;
 
         const getDistance = (t1, t2) => {
             const dx = t1.clientX - t2.clientX;
@@ -202,7 +201,7 @@ export class CameraManager {
                 // Invert Y to feel natural
                 this.camera.inertialPanningX += -midDx * factor;
                 this.camera.inertialPanningY += midDy * factor;
-            } 
+            }
             // else if (gestureType === 'zoom') {
             //     const zoomFactor = 1 - (distDelta * ZOOM_SCALE);
             //     this.camera.radius *= zoomFactor;
@@ -216,7 +215,7 @@ export class CameraManager {
             lastDistance = dist;
             lastMidX = mid.x; lastMidY = mid.y;
         };
-    const onEnd = e => {
+        const onEnd = e => {
             if (e.touches.length < 2) {
                 active = false;
                 gestureType = null;
@@ -275,7 +274,7 @@ export class CameraManager {
     //             this.recordInitialPose();
     //         }, framingTime + 100); // A small buffer ensures animation is finished
     //     }
-        
+
     //     // Set the camera target to the model's center for rotation
     //     this.camera.setTarget(this._rootMesh.getAbsolutePosition());
     // }
@@ -306,8 +305,8 @@ export class CameraManager {
             framingBehavior.elevationReturnTime = -1;
             framingBehavior.zoomOnBoundingInfo(min, max);
         }
-        
-  
+
+
 
         // Target the geometric center (NOT the root pivot which is often at the base)
         this.camera.setTarget(center);
