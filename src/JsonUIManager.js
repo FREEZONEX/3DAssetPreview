@@ -262,12 +262,10 @@ export class JsonUIManager {
             this._attachNativeSlider();
         });
 
-        this._adt.idealWidth = 720; // Set to a 9:16 aspect ratio width
-        this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
-        this._adt.renderAtIdealSize = true; // Ensures crisp rendering
-
+        //this._adt.idealWidth = 720; // Set to a 9:16 aspect ratio width
+         this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
+         this._adt.renderAtIdealSize = true; // Ensures crisp rendering
     }
-
     /**
      * Finds the JSON-defined slider named 'slider_control' and wires its value to explosion logic.
      * Assumes range 0..100 (common). If different, adapts using min/max for normalization.
