@@ -23,6 +23,8 @@ export class CameraManager {
     // Runtime flags
     _inputsDisabled = false; // suppress custom gesture handlers during programmatic animations
     _activeResetAnim = null; // track current reset animation
+    _poseCaptureTimer = null; // timeout id for deferred initial pose capture
+    _poseCaptureVersion = 0;  // increments to invalidate stale timers
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -322,12 +324,21 @@ export class CameraManager {
 
         // Automatically record initial pose AFTER framing completes (only first time or if not yet recorded)
         if (!this._initialTarget) {
+            // Cancel any pending capture and version it to avoid stale overwrite
+            if (this._poseCaptureTimer) {
+                clearTimeout(this._poseCaptureTimer);
+                this._poseCaptureTimer = null;
+            }
+            const myVersion = ++this._poseCaptureVersion;
             const bufferMs = 120; // ensure animation finished
-            setTimeout(() => {
-                // If still not recorded (user might have moved camera early, that's fine—capture current)
+            this._poseCaptureTimer = setTimeout(() => {
+                // Ignore if a newer capture cycle started
+                if (this._poseCaptureVersion !== myVersion) return;
+                // Only capture once
                 if (!this._initialTarget) {
                     this.recordInitialPose();
                 }
+                this._poseCaptureTimer = null;
             }, (framingBehavior ? framingTime : 0) + bufferMs);
         }
     }
@@ -353,10 +364,8 @@ export class CameraManager {
     resetCamera() {
         // If initial pose was never recorded, attempt to record now (current becomes baseline)
         if (!this._initialTarget) {
-            console.warn("Initial pose missing; recording current camera as baseline before reset.");
-            this.recordInitialPose();
-            // No meaningful reset if we just recorded; exit.
-            return;
+            console.warn("Initial pose missing; skip reset to avoid capturing a wrong baseline. Wait for framing to complete.");
+            return; // Do not capture here to avoid incorrect baseline
         }
 
         const scene = this.camera.getScene();
