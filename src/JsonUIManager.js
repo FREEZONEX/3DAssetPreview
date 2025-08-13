@@ -253,17 +253,19 @@ export class JsonUIManager {
     fixLayout() {
         // The ideal screen size that the UI was designed for.
         // Using both idealWidth and idealHeight preserves the aspect ratio.
-        // this._adt.idealWidth = 330; // Set to a 9:16 aspect ratio width
-        // this._adt.idealHeight = 480; // Set to a 9:16 aspect ratio height
-        // this._adt.renderAtIdealSize = true; // Ensures crisp rendering
-
+        
         console.log("UI layout scaling applied.");
         this._configureAndAnchorControls();
-
+        
         // Attach native slider (named 'slider_control' in JSON) next frame so layout is finalized
         this._adt.getScene().onAfterRenderObservable.addOnce(() => {
             this._attachNativeSlider();
         });
+
+        this._adt.idealWidth = 720; // Set to a 9:16 aspect ratio width
+        this._adt.idealHeight = 1280; // Set to a 9:16 aspect ratio height
+        this._adt.renderAtIdealSize = true; // Ensures crisp rendering
+
     }
 
     /**
@@ -285,14 +287,15 @@ export class JsonUIManager {
         }
 
         // Minimal hit tuning: enlarge thumb if very small
-        try {
-            if (slider.thumbWidth && parseInt(slider.thumbWidth) < 30) {
-                slider.thumbWidth = 40;
-            }
-            // Adjust requested height to 75% of its container
-            slider.height = "25%";
-            slider.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
-        } catch {}
+        // try {
+        //     if (slider.thumbWidth && parseInt(slider.thumbWidth) < 30) {
+        //         slider.thumbWidth = "50rem";
+        //     }
+        //     // Adjust requested height to 75% of its container
+        //     //slider.height = "25%";
+        //     slider.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
+        // } catch {}
+
 
         // Normalize explosion factor: mimic previous mapping (value / 50) giving 0..2 for 0..100
         const computeExplosion = (val) => {
