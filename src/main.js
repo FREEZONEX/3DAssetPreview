@@ -10,6 +10,7 @@ import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { Color4 } from "@babylonjs/core/Maths/math.color";
 import { assetPath, assetPathV } from "./assetPath.js";
+import VConsole from 'vconsole';
 
 // Side-effect imports to register necessary components
 import "@babylonjs/loaders";
@@ -40,6 +41,15 @@ class App {
   _constAddress = "";
 
   constructor() {
+    // Initialize vConsole for mobile debugging (shows console logs on phone)
+    try {
+      const v = new VConsole({
+        theme: 'light'
+      });
+      console.log('[vConsole] initialized');
+    } catch (e) {
+      // Non-fatal if vConsole fails
+    }
     this._canvas = document.getElementById("renderCanvas");
     if (!this._canvas) {
       throw new Error("Canvas element with id 'renderCanvas' not found!");
