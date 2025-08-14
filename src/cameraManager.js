@@ -27,6 +27,8 @@ export class CameraManager {
     _poseCaptureVersion = 0;  // increments to invalidate stale timers
     _deviceOrientationEnabled = false;
     _deviceOrientationHandler = null;
+    _deviceOrientationBaseDev = null;   // {alpha, beta, gamma} from first event after enabling
+    _deviceOrientationBaseCam = null;   // {alpha, beta} camera pose when enabling
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -120,35 +122,63 @@ export class CameraManager {
             // Detach manual controls to avoid conflicts while using sensors (optional: keep panning via touch)
             const canvas = this.camera.getScene().getEngine().getRenderingCanvas();
             if (canvas) this.camera.detachControl(canvas);
-            // Stop custom gesture handling while gyro is active
             this._inputsDisabled = true;
 
-            // Basic orientation mapping: use device beta (pitch) and gamma (roll) to adjust camera alpha/beta
-            // Keep target and radius; apply small smoothing.
+            // Baselines: capture camera at enable time; device baseline on first event
+            this._deviceOrientationBaseCam = { alpha: this.camera.alpha, beta: this.camera.beta };
+            this._deviceOrientationBaseDev = null;
+
             let lastAlpha = this.camera.alpha;
             let lastBeta = this.camera.beta;
-            const smoothing = 0.1; // 0..1
+            const smoothing = 0.12; // 0..1
             const toRad = Math.PI / 180;
+
             this._deviceOrientationHandler = (ev) => {
-                const { alpha, beta, gamma } = ev; // alpha: compass, beta: front-back, gamma: left-right
+                const { alpha, beta, gamma } = ev; // alpha: compass, beta: pitch, gamma: roll
                 if (beta == null || gamma == null) return;
-                // Map gamma (左右倾斜) -> horizontal orbit (alpha), beta (前后俯仰) -> vertical orbit (beta)
-                const targetAlpha = -gamma * toRad + (Math.PI / 2);
-                const targetBeta = Math.max(0.1, Math.min(Math.PI - 0.1, (Math.PI / 2) + (-beta * toRad)));
+
+                // First valid reading sets device baseline to avoid jumping
+                if (!this._deviceOrientationBaseDev) {
+                    this._deviceOrientationBaseDev = { alpha, beta, gamma };
+                    // Reset smoothing start to current cam pose
+                    lastAlpha = this.camera.alpha;
+                    lastBeta = this.camera.beta;
+                    return;
+                }
+
+                const baseDev = this._deviceOrientationBaseDev;
+                const baseCam = this._deviceOrientationBaseCam || { alpha: this.camera.alpha, beta: this.camera.beta };
+
+                // Relative deltas from baseline (degrees → radians)
+                const dGamma = (gamma - baseDev.gamma) * toRad; // left-right tilt
+                const dBeta = (beta - baseDev.beta) * toRad; // front-back tilt
+
+                // Map: gamma → horizontal orbit (alpha), beta → vertical orbit (beta)
+                const targetAlpha = baseCam.alpha + (-dGamma);  // invert to feel natural
+                const targetBeta = baseCam.beta + (-dBeta);
+
+                // Clamp beta to avoid flipping
+                const clampedBeta = Math.max(0.1, Math.min(Math.PI - 0.1, targetBeta));
+
+                // Smooth
                 lastAlpha += (targetAlpha - lastAlpha) * smoothing;
-                lastBeta += (targetBeta - lastBeta) * smoothing;
+                lastBeta += (clampedBeta - lastBeta) * smoothing;
+
                 this.camera.alpha = lastAlpha;
                 this.camera.beta = lastBeta;
             };
+
             window.addEventListener('deviceorientation', this._deviceOrientationHandler, true);
             this._deviceOrientationEnabled = true;
-            console.log('📱 Device orientation control enabled');
+            console.log('📱 Device orientation control enabled (relative to current view)');
             return true;
         } else {
             if (!this._deviceOrientationEnabled) return false;
             window.removeEventListener('deviceorientation', this._deviceOrientationHandler, true);
             this._deviceOrientationHandler = null;
             this._deviceOrientationEnabled = false;
+            this._deviceOrientationBaseDev = null;
+            this._deviceOrientationBaseCam = null;
             // Re-enable inputs/controls
             const canvas = this.camera.getScene().getEngine().getRenderingCanvas();
             if (canvas) this.camera.attachControl(canvas, true);
