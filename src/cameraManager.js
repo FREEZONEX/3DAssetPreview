@@ -133,36 +133,95 @@ export class CameraManager {
             const smoothing = 0.12; // 0..1
             const toRad = Math.PI / 180;
 
+            // --- Quaternion helpers (local) ---
+            const qMul = (a, b) => [
+                a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+                a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+                a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+                a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+            ];
+            const qConj = (q) => [-q[0], -q[1], -q[2], q[3]];
+            const qFromAxis = (ax, ay, az, ang) => {
+                const h = ang * 0.5, s = Math.sin(h), c = Math.cos(h);
+                return [ax * s, ay * s, az * s, c];
+            };
+            const qFromEulerDevice = (alphaDeg, betaDeg, gammaDeg, orientDeg) => {
+                // Per spec: intrinsic Z-X'-Y'' rotations; then correct for screen orientation by -orient around Z
+                const z = (alphaDeg || 0) * toRad;
+                const x = (betaDeg || 0) * toRad;
+                const y = (gammaDeg || 0) * toRad;
+                const o = (orientDeg || 0) * toRad;
+                const qZ = qFromAxis(0, 0, 1, z);
+                const qX = qFromAxis(1, 0, 0, x);
+                const qY = qFromAxis(0, 1, 0, y);
+                // q = Rz(z)*Rx(x)*Ry(y)
+                let q = qMul(qMul(qZ, qX), qY);
+                // Apply screen orientation correction (rotate frame by -o around Z)
+                const qO = qFromAxis(0, 0, 1, -o);
+                q = qMul(qO, q);
+                return q;
+            };
+            const rotateVec = (q, v) => {
+                // v' = q * [v,0] * conj(q)
+                const t0 = qMul(q, [v[0], v[1], v[2], 0]);
+                const t1 = qMul(t0, qConj(q));
+                return [t1[0], t1[1], t1[2]];
+            };
+
+            const getScreenOrientDeg = () => {
+                // Try Screen Orientation API; fallback to window.orientation
+                const so = window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number'
+                    ? window.screen.orientation.angle
+                    : (typeof window.orientation === 'number' ? window.orientation : 0);
+                return so || 0;
+            };
+
             this._deviceOrientationHandler = (ev) => {
-                const { alpha, beta, gamma } = ev; // alpha: compass, beta: pitch, gamma: roll
+                const { alpha, beta, gamma } = ev;
                 if (beta == null || gamma == null) return;
 
-                // First valid reading sets device baseline to avoid jumping
+                const orientDeg = getScreenOrientDeg();
+
+                // First valid reading: set device baseline quaternion
                 if (!this._deviceOrientationBaseDev) {
-                    this._deviceOrientationBaseDev = { alpha, beta, gamma };
+                    this._deviceOrientationBaseDev = {
+                        q: qFromEulerDevice(alpha, beta, gamma, orientDeg)
+                    };
                     // Reset smoothing start to current cam pose
                     lastAlpha = this.camera.alpha;
                     lastBeta = this.camera.beta;
                     return;
                 }
 
-                const baseDev = this._deviceOrientationBaseDev;
                 const baseCam = this._deviceOrientationBaseCam || { alpha: this.camera.alpha, beta: this.camera.beta };
+                const qBase = this._deviceOrientationBaseDev.q;
+                const qNow = qFromEulerDevice(alpha, beta, gamma, orientDeg);
 
-                // Relative deltas from baseline (degrees → radians)
-                const dGamma = (gamma - baseDev.gamma) * toRad; // left-right tilt
-                const dBeta = (beta - baseDev.beta) * toRad; // front-back tilt
+                // Relative orientation: qRel = qBase^-1 * qNow = conj(qBase) * qNow (unit quats)
+                const qRel = qMul(qConj(qBase), qNow);
 
-                // Map: gamma → horizontal orbit (alpha), beta → vertical orbit (beta)
-                const targetAlpha = baseCam.alpha + (-dGamma);  // invert to feel natural
-                const targetBeta = baseCam.beta + (-dBeta);
+                // Use forward vector to derive yaw/pitch robustly
+                // Forward in base frame: apply qRel to -Z
+                const f = rotateVec(qRel, [0, 0, -1]);
+
+                // Pitch: angle up/down from horizontal plane
+                const pitch = Math.atan2(f[1], Math.hypot(f[0], f[2])); // [-pi/2, pi/2]
+                // Yaw: azimuth around Y, from -Z towards +X
+                const yaw = Math.atan2(f[0], -f[2]);                  // [-pi, pi]
+
+                // Suppress horizontal motion near vertical (projection small)
+                const yawScale = Math.max(0, Math.cos(Math.min(Math.abs(pitch), Math.PI / 2)));
+
+                const targetAlpha = baseCam.alpha + (-yaw * yawScale);  // invert to feel natural
+                const targetBeta = baseCam.beta + (-pitch);
 
                 // Clamp beta to avoid flipping
                 const clampedBeta = Math.max(0.1, Math.min(Math.PI - 0.1, targetBeta));
 
                 // Smooth
-                lastAlpha += (targetAlpha - lastAlpha) * smoothing;
-                lastBeta += (clampedBeta - lastBeta) * smoothing;
+                const adaptive = smoothing * (0.5 + 0.5 * yawScale);
+                lastAlpha += (targetAlpha - lastAlpha) * adaptive;
+                lastBeta += (clampedBeta - lastBeta) * adaptive;
 
                 this.camera.alpha = lastAlpha;
                 this.camera.beta = lastBeta;
@@ -170,7 +229,7 @@ export class CameraManager {
 
             window.addEventListener('deviceorientation', this._deviceOrientationHandler, true);
             this._deviceOrientationEnabled = true;
-            console.log('📱 Device orientation control enabled (relative to current view)');
+            console.log('📱 Device orientation control enabled (relative, quaternion mapping)');
             return true;
         } else {
             if (!this._deviceOrientationEnabled) return false;
