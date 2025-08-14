@@ -457,6 +457,17 @@ export class JsonUIManager {
                     // Don't change visual state yet; wait for App to confirm actual enablement
                     this.onGyroToggleChanged.notifyObservers(this._gyroEnabled);
                 });
+
+                // Reorder buttons: gyro (leftmost), then reset, then expand
+                try {
+                    const reset = this._adt.getControlByName("resetHome_button");
+                    const expand = this._adt.getControlByName("expand_button");
+                    // Remove existing to re-add in order
+                    [gyroBtn, reset, expand].forEach(c => { if (c?.parent === header) header.removeControl(c); });
+                    if (gyroBtn) header.addControl(gyroBtn);
+                    if (reset) header.addControl(reset);
+                    if (expand) header.addControl(expand);
+                } catch { }
             }
         } catch { }
     }
@@ -472,7 +483,8 @@ export class JsonUIManager {
         const icon = this._adt.getControlByName("gyro_button_icon");
         if (gyro) {
             try {
-                gyro.background = enabled ? "#3b82f6ff" : "#ffffffff"; // Tailwind blue-500 vs white
+                // Keep background consistent; do not turn blue when enabled
+                gyro.background = "#ffffffff";
             } catch { }
         }
         // Swap icon texture based on mode
@@ -480,9 +492,17 @@ export class JsonUIManager {
             const iconUrl = enabled ? assetPathV("gyroControlMode.svg") : assetPathV("normalControlMode.svg");
             if (icon && typeof icon.source !== 'undefined') {
                 icon.source = iconUrl;
+                // Fill the whole button when enabled; otherwise keep a margin
+                icon.width = enabled ? "100%" : "70%";
+                icon.height = enabled ? "100%" : "70%";
             } else {
                 // Fallback: reconfigure to ensure icon exists
                 this._configureButtonIcon("gyro_button", iconUrl);
+                const newIcon = this._adt.getControlByName("gyro_button_icon");
+                if (newIcon) {
+                    newIcon.width = enabled ? "100%" : "70%";
+                    newIcon.height = enabled ? "100%" : "70%";
+                }
             }
         } catch { }
     }
