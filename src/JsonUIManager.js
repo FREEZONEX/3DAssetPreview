@@ -449,7 +449,8 @@ export class JsonUIManager {
                 gyroBtn.isPointerBlocker = true;
                 gyroBtn.isHitTestVisible = true; // ensure button itself is tappable
                 header.addControl(gyroBtn);
-                this._configureButtonIcon("gyro_button", assetPathV("home-icon.svg"));
+                // Initial icon: normal (screen-touch) control mode
+                this._configureButtonIcon("gyro_button", assetPathV("normalControlMode.svg"));
                 gyroBtn.onPointerClickObservable.add(() => {
                     this._gyroEnabled = !this._gyroEnabled;
                     console.log("Gyro toggle clicked:", this._gyroEnabled);
@@ -468,11 +469,22 @@ export class JsonUIManager {
     setGyroVisualState(enabled) {
         this._gyroEnabled = !!enabled;
         const gyro = this._adt.getControlByName("gyro_button");
+        const icon = this._adt.getControlByName("gyro_button_icon");
         if (gyro) {
             try {
                 gyro.background = enabled ? "#3b82f6ff" : "#ffffffff"; // Tailwind blue-500 vs white
             } catch { }
         }
+        // Swap icon texture based on mode
+        try {
+            const iconUrl = enabled ? assetPathV("gyroControlMode.svg") : assetPathV("normalControlMode.svg");
+            if (icon && typeof icon.source !== 'undefined') {
+                icon.source = iconUrl;
+            } else {
+                // Fallback: reconfigure to ensure icon exists
+                this._configureButtonIcon("gyro_button", iconUrl);
+            }
+        } catch { }
     }
 
     // ...existing code...
