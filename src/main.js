@@ -47,6 +47,20 @@ class App {
         theme: 'light'
       });
       console.log('[vConsole] initialized');
+      // Place vConsole switch at top-left with 5rem margins
+      try {
+        const style = document.createElement('style');
+        style.setAttribute('data-vconsole-pos', 'top-left');
+        style.textContent = `
+          .vc-switch {
+            left: 1rem !important;
+            top: 1rem !important;
+            right: auto !important;
+            bottom: auto !important;
+          }
+        `;
+        document.head.appendChild(style);
+      } catch { }
     } catch (e) {
       // Non-fatal if vConsole fails
     }
