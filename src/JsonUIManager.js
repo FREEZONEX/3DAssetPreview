@@ -19,6 +19,9 @@ export class JsonUIManager {
     onExpandButtonClicked = new Observable();
     /** @type {Observable<number>} */
     onSliderValueChanged = new Observable();
+    /** @type {Observable<boolean>} */
+    onGyroToggleChanged = new Observable();
+    _gyroEnabled = false;
 
     constructor() {
         this._adt = AdvancedDynamicTexture.CreateFullscreenUI("JsonLoadedUI");
@@ -328,14 +331,14 @@ export class JsonUIManager {
      * @private
      */
     _enforcePointerBlockers() {
-        const allow = new Set(["slider_control", "resetHome_button", "expand_button"]);
+        const allow = new Set(["slider_control", "resetHome_button", "expand_button", "gyro_button"]);
         const all = this._adt.getDescendants(false);
         all.forEach(c => {
             try {
                 c.isPointerBlocker = allow.has(c.name);
             } catch { }
         });
-        console.log("🔒 Pointer blockers enforced (only slider + 2 buttons).");
+        console.log("🔒 Pointer blockers enforced (only slider + buttons).");
     }
 
     /**
@@ -376,6 +379,8 @@ export class JsonUIManager {
             wrapper.paddingRight = "0px";
             wrapper.paddingTop = "0px";
             wrapper.paddingBottom = "0px";
+            // Ensure wrapper doesn't intercept pointer so parent button gets the click (important on mobile)
+            wrapper.isHitTestVisible = false;
 
             const icon = new Image(buttonName + "_icon", iconUrl);
             icon.stretch = Image.STRETCH_UNIFORM;
@@ -391,6 +396,8 @@ export class JsonUIManager {
             icon.paddingRight = "0px";
             icon.paddingTop = "0px";
             icon.paddingBottom = "0px";
+            // Icon should not capture pointer either
+            icon.isHitTestVisible = false;
 
             wrapper.addControl(icon);
             buttonContainer.addControl(wrapper);
@@ -424,5 +431,49 @@ export class JsonUIManager {
                 this.onExpandButtonClicked.notifyObservers();
             });
         }
+
+        // --- Add Gyro Toggle Button (programmatically) ---
+        try {
+            const header = this._adt.getControlByName("Frame 1321316081") || this._adt.getControlByName("TopHeader");
+            if (header && !this._adt.getControlByName("gyro_button")) {
+                // Make sure header passes touch events to children on mobile
+                try {
+                    header.delegatePickingToChildren = true;
+                    header.isHitTestVisible = false; // don't capture taps at header level
+                } catch { }
+                const gyroBtn = new GUI.StackPanel("gyro_button");
+                gyroBtn.width = "63px";
+                gyroBtn.height = "63px";
+                gyroBtn.isVertical = false;
+                gyroBtn.background = "#ffffffff";
+                gyroBtn.isPointerBlocker = true;
+                gyroBtn.isHitTestVisible = true; // ensure button itself is tappable
+                header.addControl(gyroBtn);
+                this._configureButtonIcon("gyro_button", assetPathV("home-icon.svg"));
+                gyroBtn.onPointerClickObservable.add(() => {
+                    this._gyroEnabled = !this._gyroEnabled;
+                    console.log("Gyro toggle clicked:", this._gyroEnabled);
+                    // Don't change visual state yet; wait for App to confirm actual enablement
+                    this.onGyroToggleChanged.notifyObservers(this._gyroEnabled);
+                });
+            }
+        } catch { }
     }
+
+    /**
+     * Sets the gyro button visual state (debug color) and syncs internal flag.
+     * Blue when enabled, white when disabled.
+     * @param {boolean} enabled
+     */
+    setGyroVisualState(enabled) {
+        this._gyroEnabled = !!enabled;
+        const gyro = this._adt.getControlByName("gyro_button");
+        if (gyro) {
+            try {
+                gyro.background = enabled ? "#3b82f6ff" : "#ffffffff"; // Tailwind blue-500 vs white
+            } catch { }
+        }
+    }
+
+    // ...existing code...
 }

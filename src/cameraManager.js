@@ -25,6 +25,8 @@ export class CameraManager {
     _activeResetAnim = null; // track current reset animation
     _poseCaptureTimer = null; // timeout id for deferred initial pose capture
     _poseCaptureVersion = 0;  // increments to invalidate stale timers
+    _deviceOrientationEnabled = false;
+    _deviceOrientationHandler = null;
 
     /**
      * @param {import("@babylonjs/core").Scene} scene
@@ -76,6 +78,84 @@ export class CameraManager {
         // Disable built-in combination; we will install custom Mode A (distinct pan vs pinch)
         this.setMultiTouchMode('disabled');
         this._enableModeAInteraction();
+    }
+
+    /**
+     * Enable/disable device orientation control for the camera.
+     * On iOS 13+ requires a user gesture and permission.
+     */
+    async setDeviceOrientationEnabled(enabled) {
+        if (enabled) {
+            // Require secure origin for sensors (HTTPS or localhost)
+            const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+            if (!isSecure) {
+                console.warn(`Device sensors require HTTPS or localhost. Current origin: ${location.origin}`);
+                return false;
+            }
+
+            // Request permission on iOS if needed (only orientation is required for our handler)
+            try {
+                const anyWindow = window; // type relax
+                if (typeof anyWindow.DeviceOrientationEvent?.requestPermission === 'function') {
+                    const res = await anyWindow.DeviceOrientationEvent.requestPermission();
+                    if (res !== 'granted') {
+                        console.warn('Device orientation permission not granted');
+                        return false;
+                    }
+                }
+                // DeviceMotion permission is optional for our use; don't gate on it
+                if (typeof anyWindow.DeviceMotionEvent?.requestPermission === 'function') {
+                    try {
+                        await anyWindow.DeviceMotionEvent.requestPermission();
+                    } catch {
+                        // ignore; we don't rely on devicemotion
+                    }
+                }
+            } catch (e) {
+                console.warn('Permission request for device sensors failed or not required', e);
+            }
+
+            if (this._deviceOrientationEnabled) return true;
+
+            // Detach manual controls to avoid conflicts while using sensors (optional: keep panning via touch)
+            const canvas = this.camera.getScene().getEngine().getRenderingCanvas();
+            if (canvas) this.camera.detachControl(canvas);
+            // Stop custom gesture handling while gyro is active
+            this._inputsDisabled = true;
+
+            // Basic orientation mapping: use device beta (pitch) and gamma (roll) to adjust camera alpha/beta
+            // Keep target and radius; apply small smoothing.
+            let lastAlpha = this.camera.alpha;
+            let lastBeta = this.camera.beta;
+            const smoothing = 0.1; // 0..1
+            const toRad = Math.PI / 180;
+            this._deviceOrientationHandler = (ev) => {
+                const { alpha, beta, gamma } = ev; // alpha: compass, beta: front-back, gamma: left-right
+                if (beta == null || gamma == null) return;
+                // Map gamma (左右倾斜) -> horizontal orbit (alpha), beta (前后俯仰) -> vertical orbit (beta)
+                const targetAlpha = -gamma * toRad + (Math.PI / 2);
+                const targetBeta = Math.max(0.1, Math.min(Math.PI - 0.1, (Math.PI / 2) + (-beta * toRad)));
+                lastAlpha += (targetAlpha - lastAlpha) * smoothing;
+                lastBeta += (targetBeta - lastBeta) * smoothing;
+                this.camera.alpha = lastAlpha;
+                this.camera.beta = lastBeta;
+            };
+            window.addEventListener('deviceorientation', this._deviceOrientationHandler, true);
+            this._deviceOrientationEnabled = true;
+            console.log('📱 Device orientation control enabled');
+            return true;
+        } else {
+            if (!this._deviceOrientationEnabled) return false;
+            window.removeEventListener('deviceorientation', this._deviceOrientationHandler, true);
+            this._deviceOrientationHandler = null;
+            this._deviceOrientationEnabled = false;
+            // Re-enable inputs/controls
+            const canvas = this.camera.getScene().getEngine().getRenderingCanvas();
+            if (canvas) this.camera.attachControl(canvas, true);
+            this._inputsDisabled = false;
+            console.log('📱 Device orientation control disabled');
+            return false;
+        }
     }
 
     /**

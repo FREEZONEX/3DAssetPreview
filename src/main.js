@@ -80,6 +80,22 @@ class App {
       this._engine.switchFullscreen(false);
     });
 
+    // Gyro toggle: enable/disable device orientation control and reflect real state
+    this._uiManager.onGyroToggleChanged.add(async (enabled) => {
+      const requested = !!enabled;
+      const real = await this._cameraManager.setDeviceOrientationEnabled(requested);
+      this._uiManager.setGyroVisualState(real);
+      if (requested && !real) {
+        // Permission denied or insecure origin
+        let reason = 'Permission not granted.';
+        const isSecure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (!isSecure) {
+          reason = 'Requires HTTPS or localhost.';
+        }
+        try { alert(`Gyro mode failed: ${reason}`); } catch { }
+      }
+    });
+
     this._uiManager.onSliderValueChanged.add((explosionFactor) => {
       this._modelManager.applyExplosion(explosionFactor);
     });
