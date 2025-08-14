@@ -487,21 +487,21 @@ export class JsonUIManager {
                 gyro.background = "#ffffffff";
             } catch { }
         }
-        // Swap icon texture based on mode
+    // Swap icon texture based on mode
         try {
             const iconUrl = enabled ? assetPathV("gyroControlMode.svg") : assetPathV("normalControlMode.svg");
             if (icon && typeof icon.source !== 'undefined') {
                 icon.source = iconUrl;
-                // Fill the whole button when enabled; otherwise keep a margin
-                icon.width = enabled ? "100%" : "70%";
-                icon.height = enabled ? "100%" : "70%";
+        // Keep the same inner padding in both states
+        icon.width = "70%";
+        icon.height = "70%";
             } else {
                 // Fallback: reconfigure to ensure icon exists
                 this._configureButtonIcon("gyro_button", iconUrl);
                 const newIcon = this._adt.getControlByName("gyro_button_icon");
                 if (newIcon) {
-                    newIcon.width = enabled ? "100%" : "70%";
-                    newIcon.height = enabled ? "100%" : "70%";
+            newIcon.width = "70%";
+            newIcon.height = "70%";
                 }
             }
         } catch { }
