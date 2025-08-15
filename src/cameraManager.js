@@ -1,6 +1,6 @@
 import { Animation } from "@babylonjs/core/Animations/animation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector";
+import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
 import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavior";
 
 /**
@@ -133,39 +133,35 @@ export class CameraManager {
             const smoothing = 0.12; // 0..1
             const toRad = Math.PI / 180;
 
-            // --- Quaternion helpers (local) ---
-            const qMul = (a, b) => [
-                a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
-                a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
-                a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
-                a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
-            ];
-            const qConj = (q) => [-q[0], -q[1], -q[2], q[3]];
-            const qFromAxis = (ax, ay, az, ang) => {
-                const h = ang * 0.5, s = Math.sin(h), c = Math.cos(h);
-                return [ax * s, ay * s, az * s, c];
-            };
+            // Use Babylon's Quaternion helpers instead of local implementations
             const qFromEulerDevice = (alphaDeg, betaDeg, gammaDeg, orientDeg) => {
                 // Per spec: intrinsic Z-X'-Y'' rotations; then correct for screen orientation by -orient around Z
                 const z = (alphaDeg || 0) * toRad;
                 const x = (betaDeg || 0) * toRad;
                 const y = (gammaDeg || 0) * toRad;
                 const o = (orientDeg || 0) * toRad;
-                const qZ = qFromAxis(0, 0, 1, z);
-                const qX = qFromAxis(1, 0, 0, x);
-                const qY = qFromAxis(0, 1, 0, y);
-                // q = Rz(z)*Rx(x)*Ry(y)
-                let q = qMul(qMul(qZ, qX), qY);
+
+                // Build quaternions for each intrinsic rotation using Babylon Quaternion helpers
+                const qZ = Quaternion.RotationAxis(new Vector3(0, 0, 1), z);
+                const qX = Quaternion.RotationAxis(new Vector3(1, 0, 0), x);
+                const qY = Quaternion.RotationAxis(new Vector3(0, 1, 0), y);
+
+                // q = Rz(z) * Rx(x) * Ry(y)
+                let q = Quaternion.Multiply(Quaternion.Multiply(qZ, qX), qY);
+
                 // Apply screen orientation correction (rotate frame by -o around Z)
-                const qO = qFromAxis(0, 0, 1, -o);
-                q = qMul(qO, q);
+                const qO = Quaternion.RotationAxis(new Vector3(0, 0, 1), -o);
+                q = Quaternion.Multiply(qO, q);
                 return q;
             };
+
             const rotateVec = (q, v) => {
-                // v' = q * [v,0] * conj(q)
-                const t0 = qMul(q, [v[0], v[1], v[2], 0]);
-                const t1 = qMul(t0, qConj(q));
-                return [t1[0], t1[1], t1[2]];
+                // Rotate vector v (Vector3) by quaternion q using q * [v,0] * conj(q)
+                const vecQuat = new Quaternion(v[0], v[1], v[2], 0);
+                const qConj = new Quaternion(-q.x, -q.y, -q.z, q.w);
+                const t0 = Quaternion.Multiply(q, vecQuat);
+                const t1 = Quaternion.Multiply(t0, qConj);
+                return [t1.x, t1.y, t1.z];
             };
 
             const getScreenOrientDeg = () => {
@@ -198,7 +194,8 @@ export class CameraManager {
                 const qNow = qFromEulerDevice(alpha, beta, gamma, orientDeg);
 
                 // Relative orientation: qRel = qBase^-1 * qNow = conj(qBase) * qNow (unit quats)
-                const qRel = qMul(qConj(qBase), qNow);
+                // Use Babylon Quaternion: conj(qBase) is (-x,-y,-z,w)
+                const qRel = Quaternion.Multiply(new Quaternion(-qBase.x, -qBase.y, -qBase.z, qBase.w), qNow);
 
                 // Use forward vector to derive yaw/pitch robustly
                 // Forward in base frame: apply qRel to -Z
