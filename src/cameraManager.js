@@ -1,6 +1,6 @@
 import { Animation } from "@babylonjs/core/Animations/animation";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
-import { Vector3, Quaternion } from "@babylonjs/core/Maths/math.vector";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { FramingBehavior } from "@babylonjs/core/Behaviors/Cameras/framingBehavior";
 
 /**
@@ -133,92 +133,36 @@ export class CameraManager {
             const smoothing = 0.12; // 0..1
             const toRad = Math.PI / 180;
 
-            // Use Babylon's Quaternion helpers instead of local implementations
-            const qFromEulerDevice = (alphaDeg, betaDeg, gammaDeg, orientDeg) => {
-                // Per spec: intrinsic Z-X'-Y'' rotations; then correct for screen orientation by -orient around Z
-                const z = (alphaDeg || 0) * toRad;
-                const x = (betaDeg || 0) * toRad;
-                const y = (gammaDeg || 0) * toRad;
-                const o = (orientDeg || 0) * toRad;
-
-                // Build quaternions for each intrinsic rotation using Babylon Quaternion helpers
-                const qZ = Quaternion.RotationAxis(new Vector3(0, 0, 1), z);
-                const qX = Quaternion.RotationAxis(new Vector3(1, 0, 0), x);
-                const qY = Quaternion.RotationAxis(new Vector3(0, 1, 0), y);
-
-                // q = Rz(z) * Rx(x) * Ry(y)
-                let q = Quaternion.Multiply(Quaternion.Multiply(qZ, qX), qY);
-
-                // Apply screen orientation correction (rotate frame by -o around Z)
-                const qO = Quaternion.RotationAxis(new Vector3(0, 0, 1), -o);
-                q = Quaternion.Multiply(qO, q);
-                return q;
-            };
-
-            const rotateVec = (q, v) => {
-                // Rotate vector v (Vector3) by quaternion q using q * [v,0] * conj(q)
-                const vecQuat = new Quaternion(v[0], v[1], v[2], 0);
-                const qConj = new Quaternion(-q.x, -q.y, -q.z, q.w);
-                const t0 = Quaternion.Multiply(q, vecQuat);
-                const t1 = Quaternion.Multiply(t0, qConj);
-                return [t1.x, t1.y, t1.z];
-            };
-
-            const getScreenOrientDeg = () => {
-                // Try Screen Orientation API; fallback to window.orientation
-                const so = window.screen && window.screen.orientation && typeof window.screen.orientation.angle === 'number'
-                    ? window.screen.orientation.angle
-                    : (typeof window.orientation === 'number' ? window.orientation : 0);
-                return so || 0;
-            };
-
             this._deviceOrientationHandler = (ev) => {
-                const { alpha, beta, gamma } = ev;
+                const { alpha, beta, gamma } = ev; // alpha: compass, beta: pitch, gamma: roll
                 if (beta == null || gamma == null) return;
 
-                const orientDeg = getScreenOrientDeg();
-
-                // First valid reading: set device baseline quaternion
+                // First valid reading sets device baseline to avoid jumping
                 if (!this._deviceOrientationBaseDev) {
-                    this._deviceOrientationBaseDev = {
-                        q: qFromEulerDevice(alpha, beta, gamma, orientDeg)
-                    };
+                    this._deviceOrientationBaseDev = { alpha, beta, gamma };
                     // Reset smoothing start to current cam pose
                     lastAlpha = this.camera.alpha;
                     lastBeta = this.camera.beta;
                     return;
                 }
 
+                const baseDev = this._deviceOrientationBaseDev;
                 const baseCam = this._deviceOrientationBaseCam || { alpha: this.camera.alpha, beta: this.camera.beta };
-                const qBase = this._deviceOrientationBaseDev.q;
-                const qNow = qFromEulerDevice(alpha, beta, gamma, orientDeg);
 
-                // Relative orientation: qRel = qBase^-1 * qNow = conj(qBase) * qNow (unit quats)
-                // Use Babylon Quaternion: conj(qBase) is (-x,-y,-z,w)
-                const qRel = Quaternion.Multiply(new Quaternion(-qBase.x, -qBase.y, -qBase.z, qBase.w), qNow);
+                // Relative deltas from baseline (degrees → radians)
+                const dGamma = (gamma - baseDev.gamma) * toRad; // left-right tilt
+                const dBeta = (beta - baseDev.beta) * toRad; // front-back tilt
 
-                // Use forward vector to derive yaw/pitch robustly
-                // Forward in base frame: apply qRel to -Z
-                const f = rotateVec(qRel, [0, 0, -1]);
-
-                // Pitch: angle up/down from horizontal plane
-                const pitch = Math.atan2(f[1], Math.hypot(f[0], f[2])); // [-pi/2, pi/2]
-                // Yaw: azimuth around Y, from -Z towards +X
-                const yaw = Math.atan2(f[0], -f[2]);                  // [-pi, pi]
-
-                // Suppress horizontal motion near vertical (projection small)
-                const yawScale = Math.max(0, Math.cos(Math.min(Math.abs(pitch), Math.PI / 2)));
-
-                const targetAlpha = baseCam.alpha + (-yaw * yawScale);  // invert to feel natural
-                const targetBeta = baseCam.beta + (-pitch);
+                // Map: gamma → horizontal orbit (alpha), beta → vertical orbit (beta)
+                const targetAlpha = baseCam.alpha + (-dGamma);  // invert to feel natural
+                const targetBeta = baseCam.beta + (-dBeta);
 
                 // Clamp beta to avoid flipping
                 const clampedBeta = Math.max(0.1, Math.min(Math.PI - 0.1, targetBeta));
 
                 // Smooth
-                const adaptive = smoothing * (0.5 + 0.5 * yawScale);
-                lastAlpha += (targetAlpha - lastAlpha) * adaptive;
-                lastBeta += (clampedBeta - lastBeta) * adaptive;
+                lastAlpha += (targetAlpha - lastAlpha) * smoothing;
+                lastBeta += (clampedBeta - lastBeta) * smoothing;
 
                 this.camera.alpha = lastAlpha;
                 this.camera.beta = lastBeta;
@@ -226,7 +170,7 @@ export class CameraManager {
 
             window.addEventListener('deviceorientation', this._deviceOrientationHandler, true);
             this._deviceOrientationEnabled = true;
-            console.log('📱 Device orientation control enabled (relative, quaternion mapping)');
+            console.log('📱 Device orientation control enabled (relative to current view)');
             return true;
         } else {
             if (!this._deviceOrientationEnabled) return false;
@@ -424,26 +368,7 @@ export class CameraManager {
      * Adjusts the camera to focus on and frame the loaded model.
      * @param {import("@babylonjs/core").AbstractMesh} rootMesh
      */
-    // frameModel(rootMesh) {
-    //     this._rootMesh = rootMesh;
-    //     // Use FramingBehavior to automatically frame the model
-    //     this.camera.useFramingBehavior = true;
-    //     const framingBehavior = this.camera.getBehaviorByName("Framing");
-    //     if (framingBehavior) {
-    //         const framingTime = 800;
-    //         framingBehavior.framingTime = framingTime;
-    //         framingBehavior.elevationReturnTime = -1; // Do not return to original elevation
-    //         framingBehavior.zoomOnBoundingInfo(this._rootMesh.getHierarchyBoundingVectors().min, this._rootMesh.getHierarchyBoundingVectors().max);
 
-    //         // After the framing animation completes, record the camera's pose
-    //         setTimeout(() => {
-    //             this.recordInitialPose();
-    //         }, framingTime + 100); // A small buffer ensures animation is finished
-    //     }
-
-    //     // Set the camera target to the model's center for rotation
-    //     this.camera.setTarget(this._rootMesh.getAbsolutePosition());
-    // }
     frameModel(rootMesh) {
         this._rootMesh = rootMesh;
         // Use FramingBehavior to automatically frame the model
@@ -471,8 +396,6 @@ export class CameraManager {
             framingBehavior.elevationReturnTime = -1;
             framingBehavior.zoomOnBoundingInfo(min, max);
         }
-
-
 
         // Target the geometric center (NOT the root pivot which is often at the base)
         this.camera.setTarget(center);
@@ -583,7 +506,7 @@ export class CameraManager {
         const animatable = scene.beginDirectAnimation(this.camera, [alphaAnim, betaAnim, radiusAnim, targetAnim], 0, frameRate * animationTime, false);
         this._activeResetAnim = animatable;
 
-        // 在动画结束的回调中
+        // animation end callback
         animatable.onAnimationEndObservable.add(() => {
             // Re-enable inputs and behaviors
             this._inputsDisabled = false;

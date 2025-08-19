@@ -1,0 +1,247 @@
+- id: T01
+  goal: Introduce AppContext and EventBus
+  impacted_files:
+    add:
+      - src/core/EventBus.js
+      - src/app/AppContext.js
+    edit:
+      - src/main.js
+  edits:
+    - Create EventBus with on/off/emit and JSDoc types.
+    - Create AppContext exposing engine, scene, managers, eventBus, config.
+    - Instantiate and pass context in main.js (no behavior change).
+  commands:
+    - npm ci
+    - npm run build
+    - npm run dev
+  acceptance_criteria:
+    - App builds and runs as before.
+    - No console errors; context instantiated.
+  depends_on: []
+
+- id: T02
+  goal: Feature interface and ExplosionFeature
+  impacted_files:
+    add:
+      - src/core/IViewerFeature.js
+      - src/features/explosion/ExplosionFeature.js
+    edit:
+      - src/main.js
+      - src/JsonUIManager.js
+  edits:
+    - Define IViewerFeature lifecycle methods.
+    - Implement ExplosionFeature wiring slider->applyExplosion via eventBus.
+    - Register feature in main.js; remove direct wiring.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Slider explosion works unchanged; feature can be toggled by registration.
+  depends_on: [T01]
+
+- id: T03
+  goal: Split SceneManager into Environment, Lighting, PostProcessing
+  impacted_files:
+    add:
+      - src/scene/Environment.js
+      - src/scene/Lighting.js
+      - src/scene/PostProcessing.js
+    edit:
+      - src/sceneManager.js
+  edits:
+    - Extract environment, lighting, and postprocessing into separate modules.
+    - Keep SceneManager API unchanged; compose new modules.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Visual output matches current scene, shadows and ground intact.
+  depends_on: []
+
+- id: T04
+  goal: CapabilityDetector and PostFX profiles
+  impacted_files:
+    add:
+      - src/services/CapabilityDetector.js
+      - src/scene/PostFXProfiles.js
+    edit:
+      - src/scene/PostProcessing.js
+  edits:
+    - Implement capability checks and choose SSAO/shadow quality profile accordingly.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Desktop selects medium/high; Android keeps SSAO disabled without errors.
+  depends_on: [T03]
+
+- id: T05
+  goal: Input strategies (Mouse, Touch, Gyro)
+  impacted_files:
+    add:
+      - src/camera/inputs/MouseInputStrategy.js
+      - src/camera/inputs/TouchInputStrategy.js
+      - src/camera/inputs/GyroInputStrategy.js
+    edit:
+      - src/cameraManager.js
+      - src/JsonUIManager.js
+  edits:
+    - Move gesture code into Touch strategy; gyro into Gyro strategy.
+    - CameraManager composes strategies; switch via eventBus.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Gesture and gyro parity; no duplicate listeners.
+  depends_on: [T01]
+
+- id: T06
+  goal: ModelSourceFactory and loaders
+  impacted_files:
+    add:
+      - src/model/loaders/LocalLoader.js
+      - src/model/loaders/RemoteLoader.js
+      - src/model/ModelSourceFactory.js
+    edit:
+      - src/modelManager.js
+  edits:
+    - Delegate load(path) to factory; preserve local/remote behavior.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Local and remote model URLs load successfully.
+  depends_on: []
+
+- id: T07
+  goal: MaterialPolicy service
+  impacted_files:
+    add:
+      - src/model/materials/MaterialPolicy.js
+    edit:
+      - src/modelManager.js
+  edits:
+    - Factor out material cloning and viewing tweaks into service.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Visual parity; no unintended material sharing.
+  depends_on: [T06]
+
+- id: T08
+  goal: UI adapter and control-name config
+  impacted_files:
+    add:
+      - src/ui/config/uiNames.js
+      - src/ui/JsonUIAdapter.js
+    edit:
+      - src/JsonUIManager.js
+  edits:
+    - Centralize control names; move icon/pointer logic to adapter.
+    - Emit events via eventBus; add toast helper scaffold.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - UI works as before; adapter boundary established.
+  depends_on: [T01]
+
+- id: T09
+  goal: Logger service
+  impacted_files:
+    add:
+      - src/services/Logger.js
+    edit:
+      - src/main.js
+      - src/cameraManager.js
+      - src/sceneManager.js
+      - src/modelManager.js
+      - src/JsonUIManager.js
+  edits:
+    - Replace console calls with Logger; integrate with vConsole.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Consistent logging; easy to silence or filter.
+  depends_on: []
+
+- id: T10
+  goal: AssetResolver service
+  impacted_files:
+    add:
+      - src/services/AssetResolver.js
+    edit:
+      - src/assetPath.js
+      - src/main.js
+      - src/JsonUIManager.js
+      - src/sceneManager.js
+  edits:
+    - Delegate assetPath/assetPathV logic to service; preserve API.
+  commands:
+    - npm run build
+    - npm run preview
+  acceptance_criteria:
+    - Assets load under different BASE_URL; version query applied.
+  depends_on: []
+
+- id: T11
+  goal: Error overlay/toast component
+  impacted_files:
+    add:
+      - src/ui/components/Toast.js
+    edit:
+      - src/main.js
+      - src/JsonUIManager.js
+  edits:
+    - Add Babylon GUI toast; replace alert for gyro/origin errors.
+  commands:
+    - npm run build
+  acceptance_criteria:
+    - Non-blocking messages displayed clearly.
+  depends_on: [T08]
+
+- id: T12
+  goal: Linting/formatting baseline
+  impacted_files:
+    add:
+      - .eslintrc.cjs
+      - .prettierrc
+      - .eslintignore
+    edit:
+      - package.json
+  edits:
+    - Add lint/format scripts; configure ESLint and Prettier.
+  commands:
+    - npm run lint
+    - npm run format
+  acceptance_criteria:
+    - Lint passes or produces actionable findings; code formatted consistently.
+  depends_on: []
+
+- id: T13
+  goal: Utility and strategy tests (optional)
+  impacted_files:
+    add:
+      - tests/assetPath.test.js
+      - tests/spaceFillingStrategy.test.js
+      - vitest.config.js
+    edit:
+      - package.json
+  edits:
+    - Add Vitest; write tests for assetPath and SpaceFillingStrategy.
+  commands:
+    - npm run test
+  acceptance_criteria:
+    - Tests run and pass locally.
+  depends_on: [T10]
+
+- id: T14
+  goal: Folder restructure and import updates
+  impacted_files:
+    move:
+      - src/sceneManager.js -> src/scene/SceneManager.js
+    edit:
+      - All import paths referencing moved files
+  edits:
+    - Adopt proposed folder layout; keep src/main.js as bootstrap for App.
+  commands:
+    - npm run build
+    - npm run dev
+  acceptance_criteria:
+    - Behavior unchanged; imports resolve.
+  depends_on: [T02, T03, T04, T05, T06, T07, T08, T09, T10, T11]
+

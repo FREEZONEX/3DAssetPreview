@@ -10,8 +10,9 @@ import { Observable } from "@babylonjs/core/Misc/observable";
 
 /**
  * Manages the 2D user interface for the application.
+ * Deprecated ,now should use JsonUIManager which supports Figma covnerted JSONUI creation.
  */
-export class UIManager {
+export class DynamicalUIManager {
     /** @type {AdvancedDynamicTexture} */
     _advancedTexture;
     /** @type {Observable<number>} */
@@ -29,7 +30,7 @@ export class UIManager {
         uiPanel.width = "80%";
         uiPanel.maxWidth = "800px";
         //uiPanel.height = "200";
- 
+
         uiPanel.thickness = 0; // No outline for the main panel
         uiPanel.verticalAlignment = Control.VERTICAL_ALIGNMENT_TOP;
         uiPanel.paddingTop = "5%";
@@ -50,8 +51,8 @@ export class UIManager {
         const sliderBase = new Rectangle("sliderBase");
         sliderBase.width = "95%";
         sliderBase.height = "100px";
-        sliderBase.paddingTop="5%";
-        
+        sliderBase.paddingTop = "5%";
+
         sliderBase.cornerRadius = 20;
         sliderBase.thickness = 2;
         sliderBase.color = "white";
@@ -62,7 +63,7 @@ export class UIManager {
         sliderGrid.width = "95%";
         sliderGrid.height = "60px";
 
-        sliderGrid.thickness =2;
+        sliderGrid.thickness = 2;
         sliderGrid.addColumnDefinition(0.25, false);
         sliderGrid.addColumnDefinition(0.60, false);
         sliderGrid.addColumnDefinition(0.15, false);
@@ -85,7 +86,7 @@ export class UIManager {
         slider.background = "#ffffffff";
         slider.verticalAlignment = Control.VERTICAL_ALIGNMENT_CENTER;
         sliderGrid.addControl(slider, 0, 1);
-        
+
         const valueText = new TextBlock("valueText", "0");
         valueText.color = "white";
         valueText.fontSize = 18;
@@ -95,7 +96,7 @@ export class UIManager {
         slider.onValueChangedObservable.add((value) => {
             const formattedValue = value.toFixed(0);
             valueText.text = formattedValue;
-            
+
             const explosionFactor = value / 50.0;
             this.onExplosionFactorChanged.notifyObservers(explosionFactor);
         });
@@ -113,7 +114,7 @@ export class UIManager {
         homeButton.onPointerClickObservable.add(() => {
             this.onHomeButtonClicked.notifyObservers();
         });
-        
+
         console.log("🎛️ UIManager: UI created successfully.");
     }
 }
