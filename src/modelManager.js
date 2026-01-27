@@ -6,6 +6,7 @@ import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
 import { MultiMaterial } from "@babylonjs/core/Materials/multiMaterial";
 import { Color3 } from "@babylonjs/core/Maths/math.color";
+import { scaleRootToHeight } from "./binding/scaleToHeight.js";
 
 /**
  * @typedef {import("./strategies/ExplosionStrategy.js").ExplosionStrategy} ExplosionStrategy
@@ -40,6 +41,19 @@ export class ModelManager {
      */
     getRootMesh() {
         return this._rootMesh;
+    }
+
+    /**
+     * Dispose current model meshes and reset cached state.
+     */
+    disposeCurrentModel() {
+        if (this._rootMesh) {
+            try {
+                this._rootMesh.dispose(false, true);
+            } catch { }
+        }
+        this._rootMesh = null;
+        this._modelData = { meshData: [], modelCenter: null, modelSize: null };
     }
 
     /**
@@ -107,9 +121,7 @@ export class ModelManager {
      */
     _postProcessImported(result, logMsg) {
         this._rootMesh = result.meshes[0];
-        const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
-        this._modelData.modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
-        this._modelData.modelSize = boundingInfo.max.subtract(boundingInfo.min);
+        this._rebuildModelData();
 
         this._groundMesh = this._scene.getMeshByName("BackgroundPlane");
         if (this._groundMesh) {
@@ -183,19 +195,51 @@ export class ModelManager {
                         }
                     }
                 }
-                const meshBoundingInfo = mesh.getBoundingInfo();
-                if (meshBoundingInfo) {
-                    const meshWorldMatrix = mesh.getWorldMatrix();
-                    const localCenter = meshBoundingInfo.boundingSphere.center;
-                    const meshWorldCenter = Vector3.TransformCoordinates(localCenter, meshWorldMatrix);
-                    const direction = meshWorldCenter.subtract(this._modelData.modelCenter).normalize();
-                    const initialAbsolutePosition = mesh.getAbsolutePosition().clone();
-                    this._modelData.meshData.push({ mesh, initialAbsolutePosition, direction });
-                }
+                // Note: explosion data will be rebuilt after this loop via _rebuildModelData().
             }
         });
 
+        // Rebuild explosion cache using final transforms after material tweaks.
+        this._rebuildModelData();
         console.log(`✅ ModelManager: ${logMsg}; processed ${this._modelData.meshData.length} meshes.`);
+    }
+
+    /**
+     * Scale the loaded model uniformly to a target height (meters), keeping bottom-center anchored.
+     * Rebuilds cached explosion data after scaling.
+     * @param {number} heightMeters
+     */
+    scaleToHeight(heightMeters) {
+        if (!this._rootMesh) return null;
+        const result = scaleRootToHeight(this._rootMesh, heightMeters);
+        this._rebuildModelData();
+        return result;
+    }
+
+    /**
+     * Rebuild cached aggregate bounds and explosion vectors based on current world transforms.
+     * @private
+     */
+    _rebuildModelData() {
+        if (!this._rootMesh) return;
+
+        const boundingInfo = this._rootMesh.getHierarchyBoundingVectors();
+        this._modelData.modelCenter = Vector3.Center(boundingInfo.min, boundingInfo.max);
+        this._modelData.modelSize = boundingInfo.max.subtract(boundingInfo.min);
+        this._modelData.meshData = [];
+
+        const allMeshes = this._rootMesh.getChildMeshes(false);
+        allMeshes.forEach((mesh) => {
+            if (!(mesh instanceof Mesh) || mesh.getTotalVertices() <= 0) return;
+            const meshBoundingInfo = mesh.getBoundingInfo();
+            if (!meshBoundingInfo) return;
+            const meshWorldMatrix = mesh.getWorldMatrix();
+            const localCenter = meshBoundingInfo.boundingSphere.center;
+            const meshWorldCenter = Vector3.TransformCoordinates(localCenter, meshWorldMatrix);
+            const direction = meshWorldCenter.subtract(this._modelData.modelCenter).normalize();
+            const initialAbsolutePosition = mesh.getAbsolutePosition().clone();
+            this._modelData.meshData.push({ mesh, initialAbsolutePosition, direction });
+        });
     }
 
     /**
@@ -223,5 +267,4 @@ export class ModelManager {
         }
     }
 }
-
 
